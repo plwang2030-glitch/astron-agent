@@ -1,6 +1,8 @@
 import type { MessageListType } from '@/types/chat';
 import http from '@/utils/http';
 
+export { buildDebugSessionTitle } from './agent-debug-title';
+
 export interface AgentDebugSession {
   id: string;
   botId: number;
@@ -26,12 +28,6 @@ export interface SaveAgentDebugMessagesParams {
   sessionId: string;
   messages: MessageListType[];
 }
-
-export const buildDebugSessionTitle = (
-  session: Pick<AgentDebugSession, 'title'>
-): string => {
-  return session.title?.trim() || '未命名调试会话';
-};
 
 export const AGENT_DEBUG_SESSION_PAGE_SIZE = 30;
 

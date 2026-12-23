@@ -3,13 +3,14 @@ import {
   Alert,
   Button,
   Card,
+  Descriptions,
   Form,
   Input,
   List,
   message,
   Modal,
-  Popconfirm,
   Select,
+  Space,
   Tag,
   Typography,
 } from 'antd';
@@ -21,6 +22,8 @@ import {
   type PersonalAgentProposal,
 } from '@/services/personal-agent';
 import styles from '../index.module.scss';
+
+type ReviewAction = 'approve' | 'reject' | 'view';
 
 export default function EvolutionSection({
   botId,
@@ -35,7 +38,13 @@ export default function EvolutionSection({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [reviewing, setReviewing] = useState<{
+    proposal: PersonalAgentProposal;
+    action: ReviewAction;
+  }>();
   const [form] = Form.useForm();
+  const [reviewForm] = Form.useForm();
+
   const create = async (values: Record<string, unknown>) => {
     await createPersonalAgentProposal({ ...values, botId });
     message.success(t('personalAgent.evolution.pendingNotice'));
@@ -43,11 +52,27 @@ export default function EvolutionSection({
     form.resetFields();
     await onSaved();
   };
-  const review = async (id: number, action: 'approve' | 'reject') => {
-    await reviewPersonalAgentProposal(id, botId, action);
+
+  const openReview = (
+    proposal: PersonalAgentProposal,
+    action: ReviewAction
+  ) => {
+    setReviewing({ proposal, action });
+  };
+
+  const submitReview = async (values: { comment: string }) => {
+    if (!reviewing || reviewing.action === 'view') return;
+    await reviewPersonalAgentProposal(
+      reviewing.proposal.id,
+      botId,
+      reviewing.action,
+      values.comment
+    );
     message.success(t('personalAgent.saved'));
+    setReviewing(undefined);
     await onSaved();
   };
+
   return (
     <div className={styles.list}>
       <Alert
@@ -79,36 +104,47 @@ export default function EvolutionSection({
           dataSource={proposals}
           renderItem={item => (
             <List.Item
-              actions={
-                item.status === 'PENDING'
+              actions={[
+                <Button
+                  key="view"
+                  type="link"
+                  onClick={() => openReview(item, 'view')}
+                >
+                  {t('personalAgent.actions.view')}
+                </Button>,
+                ...(item.status === 'PENDING'
                   ? [
-                      <Popconfirm
+                      <Button
                         key="approve"
-                        title={t('personalAgent.evolution.confirmApprove')}
-                        onConfirm={() => review(item.id, 'approve')}
+                        type="link"
+                        onClick={() => openReview(item, 'approve')}
                       >
-                        <Button type="link">
-                          {t('personalAgent.actions.approve')}
-                        </Button>
-                      </Popconfirm>,
+                        {t('personalAgent.actions.approve')}
+                      </Button>,
                       <Button
                         key="reject"
                         type="link"
                         danger
-                        onClick={() => review(item.id, 'reject')}
+                        onClick={() => openReview(item, 'reject')}
                       >
                         {t('personalAgent.actions.reject')}
                       </Button>,
                     ]
-                  : []
-              }
+                  : []),
+              ]}
             >
               <List.Item.Meta
                 title={item.rationale}
                 description={
-                  <Typography.Paragraph className={styles.json}>
-                    <code>{item.candidatePolicyJson}</code>
-                  </Typography.Paragraph>
+                  <Space wrap>
+                    <Tag>base v{item.basePolicyVersion}</Tag>
+                    <Tag>{item.requester}</Tag>
+                    {item.reviewComment && (
+                      <Typography.Text type="secondary">
+                        {item.reviewComment}
+                      </Typography.Text>
+                    )}
+                  </Space>
                 }
               />
               <div className={styles.cardMeta}>
@@ -162,6 +198,9 @@ export default function EvolutionSection({
           >
             <Input.TextArea rows={4} />
           </Form.Item>
+          <Form.Item name="diffJson" label={t('personalAgent.evolution.diff')}>
+            <Input.TextArea rows={4} placeholder='{"answerStyle":"shorter"}' />
+          </Form.Item>
           <Form.Item
             name="evidenceJson"
             label={t('personalAgent.evolution.evidence')}
@@ -180,6 +219,98 @@ export default function EvolutionSection({
           </Form.Item>
         </Form>
       </Modal>
+      <Modal
+        open={Boolean(reviewing)}
+        title={
+          reviewing?.action === 'approve'
+            ? t('personalAgent.evolution.reviewApprove')
+            : reviewing?.action === 'reject'
+              ? t('personalAgent.evolution.reviewReject')
+              : t('personalAgent.evolution.reviewDetails')
+        }
+        onCancel={() => setReviewing(undefined)}
+        onOk={
+          reviewing?.action === 'view' ? undefined : () => reviewForm.submit()
+        }
+        okButtonProps={{
+          style: reviewing?.action === 'view' ? { display: 'none' } : undefined,
+          danger: reviewing?.action === 'reject',
+        }}
+        cancelText={
+          reviewing?.action === 'view'
+            ? t('personalAgent.actions.close')
+            : undefined
+        }
+        destroyOnClose
+        width={760}
+      >
+        {reviewing && (
+          <>
+            <Descriptions bordered column={2} size="small">
+              <Descriptions.Item
+                label={t('personalAgent.evolution.baseVersion')}
+              >
+                v{reviewing.proposal.basePolicyVersion}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('personalAgent.evolution.requester')}>
+                {reviewing.proposal.requester}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('personalAgent.decisions.risk')}>
+                {reviewing.proposal.riskLevel}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('personalAgent.goals.status')}>
+                {reviewing.proposal.status}
+              </Descriptions.Item>
+            </Descriptions>
+            <Typography.Title level={5}>
+              {t('personalAgent.decisions.rationale')}
+            </Typography.Title>
+            <Typography.Paragraph>
+              {reviewing.proposal.rationale}
+            </Typography.Paragraph>
+            <ProposalJson
+              title={t('personalAgent.evolution.policyJson')}
+              value={reviewing.proposal.candidatePolicyJson}
+            />
+            <ProposalJson
+              title={t('personalAgent.evolution.diff')}
+              value={reviewing.proposal.diffJson}
+            />
+            <ProposalJson
+              title={t('personalAgent.evolution.evidence')}
+              value={reviewing.proposal.evidenceJson}
+            />
+            {reviewing.action !== 'view' && (
+              <Form
+                form={reviewForm}
+                layout="vertical"
+                preserve={false}
+                onFinish={submitReview}
+              >
+                <Form.Item
+                  name="comment"
+                  label={t('personalAgent.evolution.reviewComment')}
+                  rules={[{ required: true, whitespace: true }]}
+                >
+                  <Input.TextArea rows={3} maxLength={1000} showCount />
+                </Form.Item>
+              </Form>
+            )}
+          </>
+        )}
+      </Modal>
     </div>
+  );
+}
+
+function ProposalJson({ title, value }: { title: string; value?: string }) {
+  if (!value) return null;
+  return (
+    <>
+      <Typography.Title level={5}>{title}</Typography.Title>
+      <Typography.Paragraph className={styles.json}>
+        <code>{value}</code>
+      </Typography.Paragraph>
+    </>
   );
 }

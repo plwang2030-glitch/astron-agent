@@ -1,9 +1,6 @@
-import {
-  buildDebugSessionTitle,
-  type AgentDebugSession,
-} from '../src/services/agent-debug';
+import { buildDebugSessionTitle } from '../src/services/agent-debug-title.ts';
 
-const session: AgentDebugSession = {
+const session = {
   id: 'debug-1',
   botId: 1001,
   title: '  ',

@@ -51,9 +51,20 @@ class PersonalAgentEvolutionServiceTest {
         when(policyMapper.selectOne(any())).thenReturn(policy(3));
         PersonalAgentEvolutionService service = service();
 
-        assertThrows(BusinessException.class, () -> service.approve("u1", 7, 11L, null));
+        assertThrows(BusinessException.class, () -> service.approve("u1", 7, 11L, "reviewed"));
 
         verify(proposalMapper, never()).update(any(), any());
+        verify(policyMapper, never()).insert(any(PersonalAgentPolicyVersion.class));
+    }
+
+    @Test
+    void concurrentApprovalLoserCannotCreateAnotherPolicyVersion() {
+        when(proposalMapper.selectOne(any())).thenReturn(proposal(3));
+        when(policyMapper.selectOne(any())).thenReturn(policy(3));
+        when(proposalMapper.update(any(), any())).thenReturn(0);
+
+        assertThrows(BusinessException.class, () -> service().approve("u1", 7, 11L, "reviewed"));
+
         verify(policyMapper, never()).insert(any(PersonalAgentPolicyVersion.class));
     }
 

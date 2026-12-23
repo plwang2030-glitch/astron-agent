@@ -1,6 +1,7 @@
 package com.iflytek.astron.console.hub.service.personalagent;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.iflytek.astron.console.commons.constant.ResponseEnum;
 import com.iflytek.astron.console.commons.exception.BusinessException;
 import com.iflytek.astron.console.hub.dto.personalagent.PersonalAgentOverviewDto;
@@ -80,15 +81,19 @@ public class PersonalAgentService {
         LocalDateTime now = LocalDateTime.now();
         PersonalAgentProfile profile = findProfile(uid, request.getBotId());
         boolean insert = profile == null;
+        int currentRevision = insert || profile.getRevision() == null ? 0 : profile.getRevision();
+        Integer expectedRevision = request.getRevision();
+        if ((insert && expectedRevision != null && expectedRevision != 0)
+                || (!insert && !Integer.valueOf(currentRevision).equals(expectedRevision))) {
+            throw new BusinessException(ResponseEnum.CONFLICT);
+        }
         if (insert) {
             profile = new PersonalAgentProfile();
             profile.setUid(uid);
             profile.setBotId(request.getBotId());
-            profile.setRevision(1);
             profile.setCreateTime(now);
-        } else {
-            profile.setRevision(profile.getRevision() == null ? 1 : profile.getRevision() + 1);
         }
+        profile.setRevision(currentRevision + 1);
         profile.setPreferredName(StringUtils.trimToNull(request.getPreferredName()));
         profile.setLocale(StringUtils.trimToNull(request.getLocale()));
         profile.setTimezone(StringUtils.trimToNull(request.getTimezone()));
@@ -99,12 +104,20 @@ public class PersonalAgentService {
         profile.setReviewCadence(StringUtils.trimToNull(request.getReviewCadence()));
         profile.setUpdateTime(now);
         if (insert) {
-            profileMapper.insert(profile);
+            try {
+                profileMapper.insert(profile);
+            } catch (DuplicateKeyException e) {
+                throw new BusinessException(ResponseEnum.CONFLICT);
+            }
         } else {
-            profileMapper.update(profile, new LambdaQueryWrapper<PersonalAgentProfile>()
+            int rows = profileMapper.update(profile, new LambdaUpdateWrapper<PersonalAgentProfile>()
                     .eq(PersonalAgentProfile::getId, profile.getId())
                     .eq(PersonalAgentProfile::getUid, uid)
-                    .eq(PersonalAgentProfile::getBotId, request.getBotId()));
+                    .eq(PersonalAgentProfile::getBotId, request.getBotId())
+                    .eq(PersonalAgentProfile::getRevision, currentRevision));
+            if (rows != 1) {
+                throw new BusinessException(ResponseEnum.CONFLICT);
+            }
         }
         return profile;
     }

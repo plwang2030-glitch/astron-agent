@@ -16,6 +16,7 @@ import com.iflytek.astron.console.commons.dto.bot.BotDetail;
 import com.iflytek.astron.console.commons.dto.bot.BotInfoDto;
 import com.iflytek.astron.console.commons.entity.bot.*;
 import com.iflytek.astron.console.commons.entity.user.UserInfo;
+import com.iflytek.astron.console.commons.event.BotDeletedEvent;
 import com.iflytek.astron.console.commons.enums.ShelfStatusEnum;
 import com.iflytek.astron.console.commons.enums.bot.BotTypeEnum;
 import com.iflytek.astron.console.commons.enums.bot.BotVersionEnum;
@@ -41,6 +42,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -108,6 +110,8 @@ public class BotServiceImpl implements BotService {
 
     @Autowired
     private WorkflowVersionLookupService workflowVersionLookupService;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Value("${bot.default.avatar}")
     private String DEFAULT_AVATAR;
@@ -298,7 +302,7 @@ public class BotServiceImpl implements BotService {
     private <T> T executeWithLock(String lockKey, java.util.function.Supplier<T> operation) {
         RLock lock = redissonClient.getLock(lockKey);
         try {
-            boolean acquired = lock.tryLock(5, 10, TimeUnit.SECONDS);
+            boolean acquired = lock.tryLock(5, TimeUnit.SECONDS);
             if (!acquired) {
                 throw new IllegalStateException("Distributed lock acquisition timeout, please try again later");
             }
@@ -942,11 +946,17 @@ public class BotServiceImpl implements BotService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteBot(Integer botId) {
         String uid = RequestContextUtil.getUID();
-        chatBotDataService.deleteBot(botId, uid);
+        boolean deleted = chatBotDataService.deleteBot(botId, uid);
+        if (!deleted) {
+            return false;
+        }
         // Update status of datasets associated with assistant
         botDatasetService.deleteByBotId(botId);
+        // Synchronous listeners join this transaction so private extension data is erased atomically.
+        eventPublisher.publishEvent(new BotDeletedEvent(this, uid, botId));
         return true;
     }
 

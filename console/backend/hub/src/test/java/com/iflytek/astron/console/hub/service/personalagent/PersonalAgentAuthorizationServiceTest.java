@@ -33,7 +33,7 @@ class PersonalAgentAuthorizationServiceTest {
         when(botMapper.selectOne(any())).thenReturn(bot);
         when(botMapper.update(any(), any())).thenReturn(1);
         when(redissonClient.getLock("user:update:basic:bot:uid:u1")).thenReturn(lock);
-        when(lock.tryLock(5, 10, java.util.concurrent.TimeUnit.SECONDS)).thenReturn(true);
+        when(lock.tryLock(5, java.util.concurrent.TimeUnit.SECONDS)).thenReturn(true);
         PersonalAgentAuthorizationService service = new PersonalAgentAuthorizationService(botMapper, redissonClient);
 
         service.activate("u1", 7);

@@ -1,7 +1,17 @@
 import { useEffect } from 'react';
-import { Button, Card, Form, Input, message } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Divider,
+  Form,
+  Input,
+  message,
+  Popconfirm,
+} from 'antd';
 import { useTranslation } from 'react-i18next';
 import {
+  erasePersonalAgentData,
   savePersonalAgentProfile,
   type PersonalAgentProfile,
 } from '@/services/personal-agent';
@@ -26,9 +36,17 @@ export default function ProfileSection({
     message.success(t('personalAgent.saved'));
     await onSaved();
   };
+  const erase = async () => {
+    await erasePersonalAgentData(botId);
+    message.success(t('personalAgent.profile.erased'));
+    await onSaved();
+  };
   return (
     <Card title={t('personalAgent.profile.title')}>
       <Form form={form} layout="vertical" onFinish={save}>
+        <Form.Item name="revision" hidden>
+          <Input />
+        </Form.Item>
         <Form.Item
           name="preferredName"
           label={t('personalAgent.profile.preferredName')}
@@ -81,6 +99,21 @@ export default function ProfileSection({
           {t('personalAgent.actions.save')}
         </Button>
       </Form>
+      <Divider />
+      <Alert
+        type="warning"
+        showIcon
+        message={t('personalAgent.profile.eraseTitle')}
+        description={t('personalAgent.profile.eraseDescription')}
+        action={
+          <Popconfirm
+            title={t('personalAgent.profile.eraseConfirm')}
+            onConfirm={erase}
+          >
+            <Button danger>{t('personalAgent.profile.eraseAction')}</Button>
+          </Popconfirm>
+        }
+      />
     </Card>
   );
 }

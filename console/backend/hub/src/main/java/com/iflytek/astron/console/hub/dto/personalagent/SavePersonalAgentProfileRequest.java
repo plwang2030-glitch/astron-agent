@@ -1,5 +1,6 @@
 package com.iflytek.astron.console.hub.dto.personalagent;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -8,6 +9,9 @@ import lombok.Data;
 public class SavePersonalAgentProfileRequest {
     @NotNull
     private Integer botId;
+    /** Expected current revision. Omit or use 0 only when creating the first profile. */
+    @Min(0)
+    private Integer revision;
     @Size(max = 128)
     private String preferredName;
     @Size(max = 32)

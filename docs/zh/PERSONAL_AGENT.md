@@ -42,13 +42,16 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 - 所有查询和更新均使用服务端认证 UID 与 Bot ID 双重限定。
 - 激活时只允许本人拥有的个人空间普通 Agent。
 - REST 请求不能声明 `source`、`requester` 或 `evaluatedBy`，来源由服务端调用入口确定。
-- 激活和普通 Agent 配置保存使用同一把用户级分布式锁；普通配置保存会在服务端保留已经启用的 `personal_agent` 标记，避免旧页面或并发保存静默关闭能力。
+- 激活和普通 Agent 配置保存使用同一把用户级分布式锁，并使用 Redisson watchdog 自动续期；普通配置保存会在服务端保留已经启用的 `personal_agent` 标记，避免旧页面、长耗时保存或并发保存静默关闭能力。
+- 个人档案使用 `revision` 乐观锁。客户端必须提交当前 revision，过期保存返回冲突，不能静默覆盖其他页面的修改。
 - Agent 工具只能新建目标/任务、追加决策和创建进化提案。
 - Agent 工具不能修改既有目标、记录实际结果、批准或拒绝进化提案。
 - 重新生成回答只能读取已经注入的批准上下文，不能再次执行 Personal Agent 写工具。
 - 调试会话和子 Agent 不会获得 Personal Agent 工具。
 - 批准提案时校验其基础版本必须仍是当前版本，并在同一事务中退役旧版本、创建新版本和关闭提案。
 - 数据库唯一约束确保一个用户的一个 Bot 只有一个活动策略版本。
+- 审批页面展示候选策略、差异、证据、基础版本、来源和风险；批准或拒绝都必须填写审核意见。
+- 删除 Agent 会同步清除六张结构化 Personal Agent 表；用户也可以在个人档案页面主动永久清除这些数据。
 - 候选策略正文最多 3000 个字符。运行时先放入完整的已批准策略，再加入经过长度限制的个人档案字段；工具结果始终保持合法 JSON，不会从序列化文本中间截断。
 
 ## 数据表
@@ -78,6 +81,7 @@ POST /personal-agent/decisions/{id}/outcome
 POST /personal-agent/proposals
 POST /personal-agent/proposals/{id}/approve?botId={botId}
 POST /personal-agent/proposals/{id}/reject?botId={botId}
+DELETE /personal-agent/data?botId={botId}
 ```
 
 UID 不接受客户端输入，由 `RequestContextUtil` 从认证上下文获取。
@@ -111,3 +115,15 @@ cd console/frontend
 npm run type-check
 npm run build
 ```
+
+测试还包括：
+
+- Profile revision 乐观锁和首次写入冲突。
+- 删除 Agent 事件与六表清除。
+- 正式聊天上下文注入、重新生成写工具移除、工具组注册。
+- 审批并发失败分支和策略版本门禁。
+- Testcontainers MySQL 迁移测试；无 Docker 时自动跳过。
+- 本地 MySQL 8.4 已实际执行 `V1.65.1`，验证六张表、JSON 字段和单活动策略唯一约束。
+- 前端请求竞态、revision、审批证据和永久清除入口的契约测试。
+- Vitest + Testing Library 渲染审批页面，验证用户先查看 diff/evidence，再填写审核意见并批准。
+- GitHub Actions 的 `personal-agent-boundary` 必需任务会启动 MySQL 8.0，执行真实 Spring/MyBatis 并发与回滚测试，再运行前端渲染交互测试。

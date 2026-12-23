@@ -17,12 +17,14 @@ import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentPolicyVe
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentProfile;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentWorkItem;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentDataLifecycleService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentEvolutionService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +44,7 @@ public class PersonalAgentController {
     private final PersonalAgentAuthorizationService authorizationService;
     private final PersonalAgentService personalAgentService;
     private final PersonalAgentEvolutionService evolutionService;
+    private final PersonalAgentDataLifecycleService dataLifecycleService;
 
     @GetMapping("/bots")
     @Operation(summary = "List personal-space agents available for activation")
@@ -101,18 +104,26 @@ public class PersonalAgentController {
     public ApiResult<PersonalAgentPolicyVersion> approve(
             @PathVariable Long proposalId,
             @RequestParam Integer botId,
-            @Valid @RequestBody(required = false) ReviewPersonalAgentEvolutionProposalRequest request) {
+            @Valid @RequestBody ReviewPersonalAgentEvolutionProposalRequest request) {
         return ApiResult.success(evolutionService.approve(
-                uid(), botId, proposalId, request == null ? null : request.getComment()));
+                uid(), botId, proposalId, request.getComment()));
     }
 
     @PostMapping("/proposals/{proposalId}/reject")
     public ApiResult<PersonalAgentEvolutionProposal> reject(
             @PathVariable Long proposalId,
             @RequestParam Integer botId,
-            @Valid @RequestBody(required = false) ReviewPersonalAgentEvolutionProposalRequest request) {
+            @Valid @RequestBody ReviewPersonalAgentEvolutionProposalRequest request) {
         return ApiResult.success(evolutionService.reject(
-                uid(), botId, proposalId, request == null ? null : request.getComment()));
+                uid(), botId, proposalId, request.getComment()));
+    }
+
+    @DeleteMapping("/data")
+    @Operation(summary = "Permanently erase all structured Personal Agent data")
+    public ApiResult<Integer> eraseData(@RequestParam Integer botId) {
+        String currentUid = uid();
+        authorizationService.requireEnabledBot(currentUid, botId);
+        return ApiResult.success(dataLifecycleService.purgeBot(currentUid, botId));
     }
 
     private String uid() {

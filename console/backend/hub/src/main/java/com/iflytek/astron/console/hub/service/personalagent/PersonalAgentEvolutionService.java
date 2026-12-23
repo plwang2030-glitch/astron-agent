@@ -91,6 +91,9 @@ public class PersonalAgentEvolutionService {
     public PersonalAgentPolicyVersion approve(
             String uid, Integer botId, Long proposalId, String comment) {
         authorizationService.requireEnabledBot(uid, botId);
+        if (StringUtils.isBlank(comment)) {
+            throw new BusinessException(ResponseEnum.PARAMETER_ERROR);
+        }
         PersonalAgentEvolutionProposal proposal = requirePending(uid, botId, proposalId);
         PersonalAgentPolicyVersion active = activePolicy(uid, botId);
         int currentVersion = active == null ? 0 : active.getVersion();
@@ -149,6 +152,9 @@ public class PersonalAgentEvolutionService {
     public PersonalAgentEvolutionProposal reject(
             String uid, Integer botId, Long proposalId, String comment) {
         authorizationService.requireEnabledBot(uid, botId);
+        if (StringUtils.isBlank(comment)) {
+            throw new BusinessException(ResponseEnum.PARAMETER_ERROR);
+        }
         requirePending(uid, botId, proposalId);
         LocalDateTime now = LocalDateTime.now();
         PersonalAgentEvolutionProposal update = new PersonalAgentEvolutionProposal();

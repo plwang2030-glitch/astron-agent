@@ -26,6 +26,7 @@ import com.iflytek.astron.console.hub.service.chat.ChatListService;
 import com.iflytek.astron.console.hub.service.chat.springai.AgentChatTask;
 import com.iflytek.astron.console.hub.service.chat.springai.SpringAiAgentChatService;
 import com.iflytek.astron.console.hub.service.knowledge.KnowledgeService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentContextService;
 import com.iflytek.astron.console.toolkit.entity.vo.CategoryTreeVO;
 import com.iflytek.astron.console.toolkit.entity.vo.LLMInfoVo;
 import com.iflytek.astron.console.toolkit.service.model.ModelService;
@@ -87,6 +88,8 @@ class BotChatServiceImplUnitTest {
     private com.iflytek.astron.console.hub.service.bot.PersonalityConfigService personalityConfigService;
     @Mock
     private AgentMemoryRuntimeService agentMemoryRuntimeService;
+    @Mock
+    private PersonalAgentContextService personalAgentContextService;
 
     @InjectMocks
     private BotChatServiceImpl botChatService;
@@ -239,6 +242,46 @@ class BotChatServiceImplUnitTest {
 
         AgentChatTask task = captureTask();
         assertEquals("[\"https://mcp.example.com/sse\"]", task.getMcpServerUrls());
+    }
+
+    @Test
+    void formalPersonalAgentChatInjectsApprovedContextAndKeepsTools() {
+        ChatBotReqDto request = createChatBotReqDto();
+        ChatBotBase bot = createChatBotBase();
+        bot.setBuiltinTools("[\"personal_agent\"]");
+        when(chatBotDataService.findMarketBotByBotId(1)).thenReturn(null);
+        when(chatBotDataService.findById(1)).thenReturn(Optional.of(bot));
+        when(chatDataService.createRequest(any())).thenReturn(createChatReqRecords());
+        when(chatHistoryService.getSystemBotHistory(anyString(), anyLong(), anyBoolean()))
+                .thenReturn(historyMessages());
+        when(personalAgentContextService.contextPrompt("test-uid", 1)).thenReturn("\nAPPROVED PERSONAL CONTEXT");
+
+        botChatService.chatMessageBot(request, new SseEmitter(), "sse", null, null);
+
+        AgentChatTask task = captureTask();
+        assertTrue(task.getBuiltinTools().contains("personal_agent"));
+        assertTrue(task.getMessages().stream()
+                .anyMatch(message -> message.getContent().contains("APPROVED PERSONAL CONTEXT")));
+    }
+
+    @Test
+    void reAnswerKeepsApprovedContextButRemovesPersonalMutationTools() {
+        ChatBotBase bot = createChatBotBase();
+        bot.setBuiltinTools("[\"personal_agent\",\"a_share\"]");
+        when(chatDataService.findRequestById(1L)).thenReturn(createChatReqRecords());
+        when(chatBotDataService.findMarketBotByBotId(1)).thenReturn(null);
+        when(chatBotDataService.findById(1)).thenReturn(Optional.of(bot));
+        when(chatHistoryService.getSystemBotHistory(anyString(), anyLong(), anyBoolean()))
+                .thenReturn(historyMessages());
+        when(personalAgentContextService.contextPrompt("test-uid", 1)).thenReturn("\nAPPROVED PERSONAL CONTEXT");
+
+        botChatService.reAnswerMessageBot(1L, 1, new SseEmitter(), "sse");
+
+        AgentChatTask task = captureTask();
+        assertFalse(task.getBuiltinTools().contains("personal_agent"));
+        assertTrue(task.getBuiltinTools().contains("a_share"));
+        assertTrue(task.getMessages().stream()
+                .anyMatch(message -> message.getContent().contains("APPROVED PERSONAL CONTEXT")));
     }
 
     @Test

@@ -7,6 +7,7 @@
     "dev": "vite --mode development --host",
     "test": "vite --mode test --host localhost",
     "test:unit": "node --test --loader ts-node/esm",
+    "test:interaction": "vitest run",
     "build": "vite build --mode production",
     "build:dev": "vite build --mode development",
     "build-dev": "vite build --mode development",
@@ -101,6 +102,9 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.1",
     "@types/dagre": "0.7.54",
     "@types/js-base64": "^3.0.0",
     "@types/lodash": "^4.17.20",
@@ -122,6 +126,7 @@
     "eslint-plugin-react": "^7.32.2",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.3",
+    "jsdom": "^25.0.1",
     "postcss": "8.4.31",
     "prettier": "^3.6.2",
     "sass": "^1.86.0",
@@ -129,7 +134,8 @@
     "typescript": "^5.9.2",
     "vite": "^5.4.0",
     "vite-plugin-commonjs": "^0.10.4",
-    "vite-plugin-html": "^3.2.2"
+    "vite-plugin-html": "^3.2.2",
+    "vitest": "^2.1.9"
   },
   "browserslist": [
     "> 1%",

@@ -66,7 +66,7 @@ public class PersonalAgentAuthorizationService {
         requireUid(uid);
         RLock lock = redissonClient.getLock("user:update:basic:bot:uid:" + uid);
         try {
-            if (!lock.tryLock(5, 10, TimeUnit.SECONDS)) {
+            if (!lock.tryLock(5, TimeUnit.SECONDS)) {
                 throw new BusinessException(ResponseEnum.OPERATION_FAILED);
             }
             return activateLocked(uid, botId);

@@ -128,6 +128,9 @@ export const savePersonalAgentProfile = (
 ): Promise<PersonalAgentProfile> =>
   http.put('/personal-agent/profile', profile);
 
+export const erasePersonalAgentData = (botId: number): Promise<number> =>
+  http.delete('/personal-agent/data', { params: { botId } });
+
 export const createPersonalAgentWorkItem = (
   item: SaveWorkItemInput
 ): Promise<PersonalAgentWorkItem> =>
