@@ -42,6 +42,8 @@ import com.iflytek.astron.console.hub.service.chat.springai.PreparedSubAgent;
 import com.iflytek.astron.console.hub.service.chat.springai.SubAgentPreparer;
 import com.iflytek.astron.console.hub.service.chat.springai.SpringAiAgentChatService;
 import com.iflytek.astron.console.hub.service.knowledge.KnowledgeService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentContextService;
 import com.iflytek.astron.console.toolkit.entity.biz.modelconfig.ModelDto;
 import com.iflytek.astron.console.toolkit.entity.vo.CategoryTreeVO;
 import com.iflytek.astron.console.toolkit.entity.vo.LLMInfoVo;
@@ -127,6 +129,9 @@ public class BotChatServiceImpl implements BotChatService {
     private AgentMemoryRuntimeService agentMemoryRuntimeService;
 
     @Autowired
+    private PersonalAgentContextService personalAgentContextService;
+
+    @Autowired
     private SubAgentPreparer subAgentPreparer;
 
     /**
@@ -163,8 +168,11 @@ public class BotChatServiceImpl implements BotChatService {
                 int maxInputTokens = modelConfig == null ? this.maxInputTokens : modelConfig.maxInputTokens();
                 List<PreparedSubAgent> subAgents = prepareSubAgents(chatBotReqDto.getBotId(), botConfig,
                         chatBotReqDto.getUid(), spaceId, chatBotReqDto.getAsk());
+                List<String> builtinToolGroups = builtinTools(chatBotReqDto.getBotId());
+                String systemPrompt = withPersonalContext(withRouting(botConfig.prompt, subAgents),
+                        chatBotReqDto.getUid(), chatBotReqDto.getBotId(), builtinToolGroups);
                 List<SparkChatRequest.MessageDto> messages = buildMessageList(chatBotReqDto, botConfig.supportContext,
-                        botConfig.supportDocument, withRouting(botConfig.prompt, subAgents), maxInputTokens,
+                        botConfig.supportDocument, systemPrompt, maxInputTokens,
                         chatReqRecords.getId(), historyRounds(subAgents));
                 AgentChatTask task = AgentChatTask.builder()
                         .llmInfoVo(modelConfig == null ? null : modelConfig.llmInfoVo())
@@ -177,7 +185,7 @@ public class BotChatServiceImpl implements BotChatService {
                         .workflows(botConfig.workflows())
                         .subAgents(subAgents)
                         .deepThinking(botConfig.deepThinking())
-                        .builtinTools(builtinTools(chatBotReqDto.getBotId()))
+                        .builtinTools(builtinToolGroups)
                         .userId(chatBotReqDto.getUid())
                         .chatId(chatBotReqDto.getChatId())
                         .botId(chatBotReqDto.getBotId())
@@ -225,8 +233,11 @@ public class BotChatServiceImpl implements BotChatService {
             int maxInputTokens = modelConfig == null ? this.maxInputTokens : modelConfig.maxInputTokens();
             List<PreparedSubAgent> subAgents = prepareSubAgents(botId, botConfig, chatBotReqDto.getUid(), spaceId,
                     chatBotReqDto.getAsk());
+            List<String> builtinToolGroups = builtinTools(botId);
+            String systemPrompt = withPersonalContext(withRouting(botConfig.prompt, subAgents),
+                    chatBotReqDto.getUid(), botId, builtinToolGroups);
             List<SparkChatRequest.MessageDto> messages = buildMessageList(chatBotReqDto, botConfig.supportContext,
-                    botConfig.supportDocument, withRouting(botConfig.prompt, subAgents), maxInputTokens,
+                    botConfig.supportDocument, systemPrompt, maxInputTokens,
                     chatReqRecords.getId(), historyRounds(subAgents));
             AgentChatTask task = AgentChatTask.builder()
                     .llmInfoVo(modelConfig == null ? null : modelConfig.llmInfoVo())
@@ -239,7 +250,8 @@ public class BotChatServiceImpl implements BotChatService {
                     .workflows(botConfig.workflows())
                     .subAgents(subAgents)
                     .deepThinking(botConfig.deepThinking())
-                    .builtinTools(builtinTools(botId))
+                    // Re-answer may use the already-injected context but cannot repeat state mutations.
+                    .builtinTools(PersonalAgentAuthorizationService.withoutPersonalAgent(builtinToolGroups))
                     .userId(chatBotReqDto.getUid())
                     .chatId(chatBotReqDto.getChatId())
                     .botId(botId)
@@ -297,10 +309,11 @@ public class BotChatServiceImpl implements BotChatService {
                     .workflows(request.getWorkflows())
                     .subAgents(subAgents)
                     .deepThinking(!Boolean.FALSE.equals(request.getDeepThinking()))
-                    // Unsaved switch from the config page wins; otherwise the saved value.
-                    .builtinTools(request.getBuiltinTools() != null
-                            ? AgentToolCallbackResolver.parseBuiltinTools(request.getBuiltinTools())
-                            : builtinTools(request.getBotId()))
+                    // Debug sessions never read or mutate persisted Personal Agent state.
+                    .builtinTools(PersonalAgentAuthorizationService.withoutPersonalAgent(
+                            request.getBuiltinTools() != null
+                                    ? AgentToolCallbackResolver.parseBuiltinTools(request.getBuiltinTools())
+                                    : builtinTools(request.getBotId())))
                     .userId(request.getUid())
                     .chatId(null)
                     .botId(request.getBotId())
@@ -584,6 +597,13 @@ public class BotChatServiceImpl implements BotChatService {
             return prompt;
         }
         return StringUtils.defaultString(prompt) + SubAgentPreparer.routingPrompt(subAgents);
+    }
+
+    private String withPersonalContext(String prompt, String uid, Integer botId, List<String> builtinToolGroups) {
+        if (builtinToolGroups == null || !builtinToolGroups.contains(PersonalAgentAuthorizationService.GROUP)) {
+            return prompt;
+        }
+        return StringUtils.defaultString(prompt) + personalAgentContextService.contextPrompt(uid, botId);
     }
 
     private String resolveBaseMcpServerUrls(Integer botId) {

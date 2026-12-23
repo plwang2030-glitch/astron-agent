@@ -10,6 +10,7 @@ import rpa from './rpa';
 import mcp from './mcp';
 import automation from './automation';
 import agentBuilder from './agentBuilder';
+import personalAgent from './personalAgent';
 
 export default {
   ...openPlatformZHModule,
@@ -24,4 +25,5 @@ export default {
   mcp,
   automation,
   agentBuilder,
+  personalAgent,
 };

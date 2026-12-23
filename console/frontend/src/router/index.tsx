@@ -34,6 +34,7 @@ const BotApi = lazy(() => import('@/pages/bot-api/api'));
 const SharePage = lazy(() => import('@/pages/share-page'));
 const AppListPage = lazy(() => import('@/pages/bot-api/app-list'));
 const AShareTrading = lazy(() => import('@/pages/a-share'));
+const PersonalAgentWorkspace = lazy(() => import('@/pages/personal-agent'));
 const PlatformAccountManagement = lazy(
   () => import('@/pages/platform-account-management')
 );
@@ -147,6 +148,14 @@ const routes = [
         element: (
           <Suspense fallback={<Loading />}>
             <AShareTrading />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/personal-agent/*',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <PersonalAgentWorkspace />
           </Suspense>
         ),
       },

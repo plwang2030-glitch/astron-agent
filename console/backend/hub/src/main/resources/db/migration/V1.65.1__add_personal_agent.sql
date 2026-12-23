@@ -1,0 +1,121 @@
+CREATE TABLE IF NOT EXISTS `personal_agent_profile` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `preferred_name` varchar(128) DEFAULT NULL,
+  `locale` varchar(32) DEFAULT NULL,
+  `timezone` varchar(64) DEFAULT NULL,
+  `communication_style` varchar(1000) DEFAULT NULL,
+  `values_json` json DEFAULT NULL,
+  `preferences_json` json DEFAULT NULL,
+  `constraints_json` json DEFAULT NULL,
+  `review_cadence` varchar(32) DEFAULT NULL,
+  `revision` int NOT NULL DEFAULT 1,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_agent_profile_scope` (`uid`, `bot_id`),
+  KEY `idx_personal_agent_profile_bot` (`bot_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='User-owned Personal Agent profile';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_work_item` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `parent_id` bigint DEFAULT NULL,
+  `item_type` varchar(16) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `success_criteria` text DEFAULT NULL,
+  `status` varchar(24) NOT NULL DEFAULT 'ACTIVE',
+  `priority` int NOT NULL DEFAULT 3,
+  `due_at` datetime DEFAULT NULL,
+  `source` varchar(24) NOT NULL DEFAULT 'USER',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_personal_work_scope_status` (`uid`, `bot_id`, `status`, `update_time`),
+  KEY `idx_personal_work_parent` (`uid`, `bot_id`, `parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Personal Agent goals and tasks';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_decision` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `work_item_id` bigint DEFAULT NULL,
+  `question` varchar(1000) NOT NULL,
+  `recommendation` text NOT NULL,
+  `chosen_option` text DEFAULT NULL,
+  `rationale` text DEFAULT NULL,
+  `evidence_json` json DEFAULT NULL,
+  `confidence` decimal(5,4) DEFAULT NULL,
+  `risk_level` varchar(16) NOT NULL DEFAULT 'LOW',
+  `status` varchar(24) NOT NULL DEFAULT 'OPEN',
+  `follow_up_at` datetime DEFAULT NULL,
+  `source` varchar(24) NOT NULL DEFAULT 'USER',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_personal_decision_scope` (`uid`, `bot_id`, `create_time`),
+  KEY `idx_personal_decision_followup` (`uid`, `bot_id`, `status`, `follow_up_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Personal Agent decision journal';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_outcome` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `decision_id` bigint NOT NULL,
+  `result` varchar(24) NOT NULL,
+  `actual_outcome` text NOT NULL,
+  `evidence_json` json DEFAULT NULL,
+  `rating` int DEFAULT NULL,
+  `evaluated_by` varchar(24) NOT NULL DEFAULT 'USER',
+  `evaluated_at` datetime NOT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_outcome_decision` (`decision_id`),
+  KEY `idx_personal_outcome_scope` (`uid`, `bot_id`, `evaluated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Observed outcome of a Personal Agent decision';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_policy_version` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `version` int NOT NULL,
+  `parent_version` int DEFAULT NULL,
+  `policy_json` json NOT NULL,
+  `rationale` text DEFAULT NULL,
+  `source` varchar(24) NOT NULL DEFAULT 'USER_APPROVED',
+  `proposal_id` bigint DEFAULT NULL,
+  `status` varchar(16) NOT NULL,
+  `active_guard` tinyint GENERATED ALWAYS AS (CASE WHEN `status` = 'ACTIVE' THEN 1 ELSE NULL END) STORED,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_policy_version` (`uid`, `bot_id`, `version`),
+  UNIQUE KEY `uk_personal_policy_active` (`uid`, `bot_id`, `active_guard`),
+  KEY `idx_personal_policy_scope` (`uid`, `bot_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Immutable approved Personal Agent policies';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_evolution_proposal` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `base_policy_version` int NOT NULL DEFAULT 0,
+  `candidate_policy_json` json NOT NULL,
+  `diff_json` json DEFAULT NULL,
+  `evidence_json` json DEFAULT NULL,
+  `rationale` text NOT NULL,
+  `candidate_hash` varchar(64) NOT NULL,
+  `risk_level` varchar(16) NOT NULL DEFAULT 'LOW',
+  `status` varchar(16) NOT NULL DEFAULT 'PENDING',
+  `pending_guard` tinyint GENERATED ALWAYS AS (CASE WHEN `status` = 'PENDING' THEN 1 ELSE NULL END) STORED,
+  `requester` varchar(24) NOT NULL DEFAULT 'AGENT',
+  `reviewer_uid` varchar(128) DEFAULT NULL,
+  `review_comment` varchar(1000) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_proposal_pending` (`uid`, `bot_id`, `candidate_hash`, `pending_guard`),
+  KEY `idx_personal_proposal_scope` (`uid`, `bot_id`, `status`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Reviewable Personal Agent evolution proposals';

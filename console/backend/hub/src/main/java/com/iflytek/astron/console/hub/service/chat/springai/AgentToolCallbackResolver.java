@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.iflytek.astron.console.hub.service.ManagedWebSearchService;
 import com.iflytek.astron.console.hub.service.ashare.AShareToolFactory;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentToolFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -35,12 +36,18 @@ public class AgentToolCallbackResolver {
     private final SkillToolCallbackFactory skillToolCallbackFactory;
     private final LinkToolCallbackFactory linkToolCallbackFactory;
     private final WorkflowToolCallbackFactory workflowToolCallbackFactory;
-    /** Optional so that tests can build the resolver without the A-share services. */
+    /** Optional so that tests can build the resolver without the built-in domain services. */
     private AShareToolFactory aShareToolFactory;
+    private PersonalAgentToolFactory personalAgentToolFactory;
 
     @Autowired(required = false)
     public void setAShareToolFactory(AShareToolFactory aShareToolFactory) {
         this.aShareToolFactory = aShareToolFactory;
+    }
+
+    @Autowired(required = false)
+    public void setPersonalAgentToolFactory(PersonalAgentToolFactory personalAgentToolFactory) {
+        this.personalAgentToolFactory = personalAgentToolFactory;
     }
 
     /**
@@ -76,6 +83,9 @@ public class AgentToolCallbackResolver {
         if (hasAShare(builtinTools)) {
             callbacks.addAll(aShareToolFactory.create(context));
         }
+        if (hasPersonalAgent(builtinTools)) {
+            callbacks.addAll(personalAgentToolFactory.create(context));
+        }
         if (includeBuiltins) {
             callbacks.add(new WebSearchToolCallback(managedWebSearchService, context));
             callbacks.add(new CurrentTimeToolCallback());
@@ -99,6 +109,12 @@ public class AgentToolCallbackResolver {
 
     private boolean hasAShare(List<String> builtinTools) {
         return aShareToolFactory != null && builtinTools != null && builtinTools.contains(AShareToolFactory.GROUP);
+    }
+
+    private boolean hasPersonalAgent(List<String> builtinTools) {
+        return personalAgentToolFactory != null
+                && builtinTools != null
+                && builtinTools.contains(PersonalAgentToolFactory.GROUP);
     }
 
     /** Parses the saved {@code builtin_tools} JSON array; tolerant of malformed input. */

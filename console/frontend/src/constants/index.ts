@@ -78,6 +78,13 @@ export const createMenuList = (): {
         activeTab: 'home',
       },
       {
+        icon: myProjects,
+        iconAct: myProjectsAct,
+        subTitle: getTranslation('personalAgent.title'),
+        path: '/personal-agent/today',
+        activeTab: 'personal-agent',
+      },
+      {
         icon: pluginSquare,
         iconAct: pluginSquareAct,
         subTitle: getTranslation('sidebar.pluginMarketplace'),

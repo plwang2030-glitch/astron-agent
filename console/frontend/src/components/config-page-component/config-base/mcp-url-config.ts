@@ -201,8 +201,13 @@ export const hasInvalidMcpServerUrls = (urls?: unknown): boolean => {
   });
 };
 
-/** 可选的内置工具组；目前只有 A股投研（行情、模拟账户、交易经验、策略进化） */
+/** 可选的内置工具组。Personal Agent 由个人工作台启用，这里必须保留它以避免普通配置保存时静默关闭。 */
 export const A_SHARE_TOOL_GROUP = 'a_share';
+export const PERSONAL_AGENT_TOOL_GROUP = 'personal_agent';
+const BUILTIN_TOOL_GROUPS = new Set([
+  A_SHARE_TOOL_GROUP,
+  PERSONAL_AGENT_TOOL_GROUP,
+]);
 
 export const normalizeBuiltinTools = (value?: unknown): string[] => {
   let source = value;
@@ -218,7 +223,10 @@ export const normalizeBuiltinTools = (value?: unknown): string[] => {
   }
   return Array.from(
     new Set(
-      source.filter((item): item is string => item === A_SHARE_TOOL_GROUP)
+      source.filter(
+        (item): item is string =>
+          typeof item === 'string' && BUILTIN_TOOL_GROUPS.has(item)
+      )
     )
   );
 };
