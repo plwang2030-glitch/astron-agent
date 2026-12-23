@@ -4,6 +4,8 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.iflytek.astron.console.hub.service.ManagedWebSearchService;
+import com.iflytek.astron.console.hub.service.aigc.AigcToolFactory;
+import com.iflytek.astron.console.hub.service.airadar.RadarToolFactory;
 import com.iflytek.astron.console.hub.service.ashare.AShareToolFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,10 +39,24 @@ public class AgentToolCallbackResolver {
     private final WorkflowToolCallbackFactory workflowToolCallbackFactory;
     /** Optional so that tests can build the resolver without the A-share services. */
     private AShareToolFactory aShareToolFactory;
+    /** Optional for the same reason: AIGC detection (aigc_detect group). */
+    private AigcToolFactory aigcToolFactory;
+    /** Optional for the same reason: AI information radar (ai_radar group). */
+    private RadarToolFactory radarToolFactory;
 
     @Autowired(required = false)
     public void setAShareToolFactory(AShareToolFactory aShareToolFactory) {
         this.aShareToolFactory = aShareToolFactory;
+    }
+
+    @Autowired(required = false)
+    public void setAigcToolFactory(AigcToolFactory aigcToolFactory) {
+        this.aigcToolFactory = aigcToolFactory;
+    }
+
+    @Autowired(required = false)
+    public void setRadarToolFactory(RadarToolFactory radarToolFactory) {
+        this.radarToolFactory = radarToolFactory;
     }
 
     /**
@@ -76,6 +92,12 @@ public class AgentToolCallbackResolver {
         if (hasAShare(builtinTools)) {
             callbacks.addAll(aShareToolFactory.create(context));
         }
+        if (hasAigc(builtinTools)) {
+            callbacks.addAll(aigcToolFactory.create(context));
+        }
+        if (hasRadar(builtinTools)) {
+            callbacks.addAll(radarToolFactory.create(context));
+        }
         if (includeBuiltins) {
             callbacks.add(new WebSearchToolCallback(managedWebSearchService, context));
             callbacks.add(new CurrentTimeToolCallback());
@@ -91,14 +113,40 @@ public class AgentToolCallbackResolver {
      * Prompt section for the agent's opt-in tool groups (the A-share trading memory); empty for none.
      */
     public String builtinContextPrompt(List<String> builtinTools, String userId) {
-        if (!hasAShare(builtinTools) || StringUtils.isBlank(userId)) {
+        if (StringUtils.isBlank(userId)) {
             return "";
         }
-        return StringUtils.defaultString(aShareToolFactory.contextPrompt(userId));
+        StringBuilder prompt = new StringBuilder();
+        if (hasAShare(builtinTools)) {
+            prompt.append(StringUtils.defaultString(aShareToolFactory.contextPrompt(userId)));
+        }
+        if (hasAigc(builtinTools)) {
+            try {
+                prompt.append(StringUtils.defaultString(aigcToolFactory.contextPrompt(userId)));
+            } catch (RuntimeException e) {
+                log.warn("AIGC context prompt skipped, errorType={}, msg={}", e.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+        if (hasRadar(builtinTools)) {
+            try {
+                prompt.append(StringUtils.defaultString(radarToolFactory.contextPrompt(userId)));
+            } catch (RuntimeException e) {
+                log.warn("AI radar context prompt skipped, errorType={}, msg={}", e.getClass().getSimpleName(), e.getMessage());
+            }
+        }
+        return prompt.toString();
     }
 
     private boolean hasAShare(List<String> builtinTools) {
         return aShareToolFactory != null && builtinTools != null && builtinTools.contains(AShareToolFactory.GROUP);
+    }
+
+    private boolean hasAigc(List<String> builtinTools) {
+        return aigcToolFactory != null && builtinTools != null && builtinTools.contains(AigcToolFactory.GROUP);
+    }
+
+    private boolean hasRadar(List<String> builtinTools) {
+        return radarToolFactory != null && builtinTools != null && builtinTools.contains(RadarToolFactory.GROUP);
     }
 
     /** Parses the saved {@code builtin_tools} JSON array; tolerant of malformed input. */

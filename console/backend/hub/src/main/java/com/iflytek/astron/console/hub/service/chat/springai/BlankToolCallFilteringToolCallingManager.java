@@ -5,6 +5,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.AssistantMessage.ToolCall;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
@@ -14,6 +15,7 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Wraps a {@link ToolCallingManager} to run independent sub-agent calls in parallel
@@ -26,7 +28,18 @@ import java.util.List;
 @Slf4j
 public class BlankToolCallFilteringToolCallingManager implements ToolCallingManager {
 
+    /**
+     * Rounds of tool calls one agent may run in a turn. Past this, its tools stop executing and each
+     * call answers with an instruction to conclude, so a thorough model cannot keep digging until the
+     * turn times out and its work is thrown away. One manager is built per model per turn, so the count
+     * is per agent per turn.
+     */
+    private static final int MAX_TOOL_ROUNDS = 18;
+    private static final String BUDGET_REACHED = "已达本轮工具调用上限，不再执行工具。"
+            + "请立刻用已经拿到的信息给出结论；缺失的部分如实写明「本次未取到」。";
+
     private final ToolCallingManager delegate;
+    private final AtomicInteger rounds = new AtomicInteger();
 
     public BlankToolCallFilteringToolCallingManager(ToolCallingManager delegate) {
         this.delegate = delegate;
@@ -40,6 +53,12 @@ public class BlankToolCallFilteringToolCallingManager implements ToolCallingMana
     @Override
     public ToolExecutionResult executeToolCalls(Prompt prompt, ChatResponse chatResponse) {
         ChatResponse filtered = stripBlankToolCalls(chatResponse);
+        int round = rounds.incrementAndGet();
+        if (round > MAX_TOOL_ROUNDS) {
+            log.warn("Tool round limit reached, round={}, limit={}; answering with what the agent has",
+                    round, MAX_TOOL_ROUNDS);
+            return budgetReached(prompt, filtered);
+        }
         if (log.isInfoEnabled() && filtered != null) {
             // Each tool round costs one more model call; this shows which tools a model asked for.
             log.info("Tool calls requested, tools={}", filtered.getResults()
@@ -77,6 +96,31 @@ public class BlankToolCallFilteringToolCallingManager implements ToolCallingMana
                 .conversationHistory(result.conversationHistory())
                 .returnDirect(true)
                 .build();
+    }
+
+    /**
+     * Answers every requested call with {@link #BUDGET_REACHED} instead of running it, leaving the
+     * model to write its conclusion on the next call.
+     */
+    private ToolExecutionResult budgetReached(Prompt prompt, ChatResponse response) {
+        List<org.springframework.ai.chat.messages.Message> history = new ArrayList<>(prompt.getInstructions());
+        List<ToolResponseMessage.ToolResponse> responses = new ArrayList<>();
+        if (response != null) {
+            for (Generation generation : response.getResults()) {
+                AssistantMessage message = generation.getOutput();
+                if (message == null || !message.hasToolCalls()) {
+                    continue;
+                }
+                history.add(message);
+                for (ToolCall call : message.getToolCalls()) {
+                    responses.add(new ToolResponseMessage.ToolResponse(call.id(), call.name(), BUDGET_REACHED));
+                }
+            }
+        }
+        if (!responses.isEmpty()) {
+            history.add(ToolResponseMessage.builder().responses(responses).build());
+        }
+        return ToolExecutionResult.builder().conversationHistory(history).returnDirect(false).build();
     }
 
     /**

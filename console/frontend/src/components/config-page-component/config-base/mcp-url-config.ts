@@ -201,8 +201,18 @@ export const hasInvalidMcpServerUrls = (urls?: unknown): boolean => {
   });
 };
 
-/** 可选的内置工具组；目前只有 A股投研（行情、模拟账户、交易经验、策略进化） */
+/** 可选的内置工具组：A股投研（行情、模拟账户、交易经验、策略进化） */
 export const A_SHARE_TOOL_GROUP = 'a_share';
+/** 可选的内置工具组：AIGC 鉴伪（读标识、查换脸、查全生成、三档结论与 PDF 报告） */
+export const AIGC_DETECT_TOOL_GROUP = 'aigc_detect';
+/** 可选的内置工具组：AI 情报（信源采集、原文阅读、上市公司披露、选题库、每日简报） */
+export const AI_RADAR_TOOL_GROUP = 'ai_radar';
+
+const BUILTIN_TOOL_GROUPS = new Set<string>([
+  A_SHARE_TOOL_GROUP,
+  AIGC_DETECT_TOOL_GROUP,
+  AI_RADAR_TOOL_GROUP,
+]);
 
 export const normalizeBuiltinTools = (value?: unknown): string[] => {
   let source = value;
@@ -218,7 +228,10 @@ export const normalizeBuiltinTools = (value?: unknown): string[] => {
   }
   return Array.from(
     new Set(
-      source.filter((item): item is string => item === A_SHARE_TOOL_GROUP)
+      source.filter(
+        (item): item is string =>
+          typeof item === 'string' && BUILTIN_TOOL_GROUPS.has(item)
+      )
     )
   );
 };

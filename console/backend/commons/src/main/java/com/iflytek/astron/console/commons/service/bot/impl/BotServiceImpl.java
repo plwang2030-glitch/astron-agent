@@ -496,8 +496,11 @@ public class BotServiceImpl implements BotService {
         return value == null ? fallback : (value == 1 ? 1 : 0);
     }
 
+    /** Opt-in tool group for AIGC detection; agents with it accept image / video uploads in chat. */
+    static final String AIGC_DETECT_GROUP = "aigc_detect";
+
     /** Known opt-in built-in tool groups; others are dropped. */
-    private static final Set<String> BUILTIN_TOOL_GROUPS = Set.of("a_share");
+    private static final Set<String> BUILTIN_TOOL_GROUPS = Set.of("a_share", AIGC_DETECT_GROUP, "ai_radar");
 
     /** {@code null} (form did not send it) keeps the saved value; an empty list clears it. */
     private String serializeBuiltinTools(List<String> groups) {
@@ -725,12 +728,37 @@ public class BotServiceImpl implements BotService {
             if (Objects.equals(botInfo.getVersion(), BotTypeEnum.WORKFLOW_BOT.getType())) {
                 UserLangChainInfo userLangChainInfo = userLangChainDataService.findOneByBotId(botId);
                 processFileUploadConfig(botInfo, userLangChainInfo);
+            } else if (StringUtils.contains(botInfo.getBuiltinTools(), "\"" + AIGC_DETECT_GROUP + "\"")) {
+                // Instruction agents have no upload inputs of their own; the detection group needs media.
+                botInfo.setSupportUploadConfig(aigcUploadConfig());
             }
         } catch (Exception e) {
             log.error("Failed to get upload file information, botId: {}, error: {}", botId, e.getMessage(), e);
             botInfo.setSupportUpload(new ArrayList<>());
             botInfo.setSupportUploadConfig(new ArrayList<>());
         }
+    }
+
+    /**
+     * Upload buttons shown in chat for agents with the {@code aigc_detect} group. The {@code name} is
+     * the chat file param name; extensions must also be allowed by the hub's chat file limits.
+     */
+    private static List<JSONObject> aigcUploadConfig() {
+        JSONObject image = new JSONObject();
+        image.put("name", "image");
+        image.put("type", "图片");
+        image.put("icon", "image");
+        image.put("tip", "待检测图片");
+        image.put("accept", ".png,.jpg,.jpeg,.webp,.bmp,.gif,.heic,.tif,.tiff");
+        image.put("limit", 5);
+        JSONObject video = new JSONObject();
+        video.put("name", "video");
+        video.put("type", "视频");
+        video.put("icon", "video");
+        video.put("tip", "待检测视频（不超过 100MB）");
+        video.put("accept", ".mp4,.mov,.m4v,.avi,.flv,.mkv,.webm");
+        video.put("limit", 3);
+        return new ArrayList<>(List.of(image, video));
     }
 
     /**

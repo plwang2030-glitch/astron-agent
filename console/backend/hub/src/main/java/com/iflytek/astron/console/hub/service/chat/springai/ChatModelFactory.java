@@ -38,35 +38,57 @@ public class ChatModelFactory {
 
     private final PlatformAccountService platformAccountService;
 
-    /** @param ark the endpoint is Volcengine Ark, which accepts the {@code thinking} request field */
-    public record AgentModel(OpenAiChatModel chatModel, String modelId, boolean ark) {}
+    /**
+     * @param ark the endpoint is Volcengine Ark, which accepts the {@code thinking} request field
+     * @param dashscope the endpoint is Alibaba Bailian, which accepts {@code enable_thinking}
+     */
+    public record AgentModel(OpenAiChatModel chatModel, String modelId, boolean ark, boolean dashscope) {}
 
-    private static final Map<String, Object> THINKING_DISABLED = Map.of("thinking", Map.of("type", "disabled"));
+    private static final Map<String, Object> ARK_THINKING_DISABLED = Map.of("thinking", Map.of("type", "disabled"));
+    private static final Map<String, Object> DASHSCOPE_THINKING_DISABLED = Map.of("enable_thinking", false);
 
     /**
      * Request body fields for an agent's 深度思考 switch. On keeps the model's default (no field); off
-     * sends Ark's {@code thinking: {type: disabled}}. Other providers use different, model-specific
-     * fields, so nothing is sent for them and the switch has no effect there.
+     * sends the provider's own field: Ark's {@code thinking: {type: disabled}} or Bailian's
+     * {@code enable_thinking: false}. Bailian's flagship models think by default, so without this the
+     * switch would have no effect and every turn would pay for reasoning tokens. Other providers use
+     * different, model-specific fields, so nothing is sent for them.
      *
      * @return extra body fields, or {@code null} for none
      */
     public static Map<String, Object> thinkingBody(AgentModel model, boolean deepThinking) {
-        return !deepThinking && model.ark() ? THINKING_DISABLED : null;
+        if (deepThinking) {
+            return null;
+        }
+        if (model.ark()) {
+            return ARK_THINKING_DISABLED;
+        }
+        return model.dashscope() ? DASHSCOPE_THINKING_DISABLED : null;
     }
 
     /** Custom (non-Spark) OpenAI-compatible model. */
     public AgentModel forCustomModel(LLMInfoVo info) {
         String modelId = info.getDomain();
-        return new AgentModel(build(info.getUrl(), info.getApiKey(), modelId), modelId, isArk(info.getUrl()));
+        return new AgentModel(build(info.getUrl(), info.getApiKey(), modelId), modelId, isArk(info.getUrl()),
+                isDashscope(info.getUrl()));
     }
 
     static boolean isArk(String url) {
+        return hostEndsWith(url, "volces.com");
+    }
+
+    /** Alibaba Bailian (DashScope) OpenAI-compatible endpoint. */
+    static boolean isDashscope(String url) {
+        return hostEndsWith(url, "aliyuncs.com");
+    }
+
+    private static boolean hostEndsWith(String url, String domain) {
         if (StringUtils.isBlank(url)) {
             return false;
         }
         try {
             String host = URI.create(url.trim()).getHost();
-            return host != null && (host.equals("volces.com") || host.endsWith(".volces.com"));
+            return host != null && (host.equals(domain) || host.endsWith("." + domain));
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -82,12 +104,12 @@ public class ChatModelFactory {
             String modelId = volc.getChatModel();
             log.info("Default chat routed to volcengine, requestedModel={}, arkModel={}", sparkModelName, modelId);
             return new AgentModel(build(volc.getArkBaseUrl() + "/chat/completions", volc.getArkApiKey(), modelId),
-                    modelId, true);
+                    modelId, true, false);
         }
         PlatformAccountConfigDto.IflytekOpenPlatformConfig config = platformAccountService.requireIflytekOpenPlatform();
         String modelId = sparkModelToOpenAiModelId(sparkModelName);
         return new AgentModel(build(SPARK_OPENAI_COMPLETIONS_URL, config.getSparkApiPassword(), modelId), modelId,
-                false);
+                false, false);
     }
 
     private OpenAiChatModel build(String fullUrl, String apiKey, String model) {

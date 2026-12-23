@@ -16,6 +16,8 @@ import Personality from './personality-component';
 import {
   ApiOutlined,
   CheckCircleOutlined,
+  RadarChartOutlined,
+  SafetyCertificateOutlined,
   StockOutlined,
   CloseCircleOutlined,
   DeleteOutlined,
@@ -41,7 +43,12 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './CapabilityDevelopment.module.scss';
 import cls from 'classnames';
-import { A_SHARE_TOOL_GROUP, isValidMcpServerUrl } from '../mcp-url-config';
+import {
+  A_SHARE_TOOL_GROUP,
+  AIGC_DETECT_TOOL_GROUP,
+  AI_RADAR_TOOL_GROUP,
+  isValidMcpServerUrl,
+} from '../mcp-url-config';
 import SkillSelectModal from './SkillSelectModal';
 import PluginSelectModal from './PluginSelectModal';
 import SubAgentSection from './SubAgentSection';
@@ -1019,6 +1026,95 @@ const CapabilityDevelopment: React.FC<CapabilityDevelopmentProps> = props => {
                           new Set([...builtinTools, A_SHARE_TOOL_GROUP])
                         )
                       : builtinTools.filter(g => g !== A_SHARE_TOOL_GROUP)
+                  )
+                }
+              />
+            </div>
+          </div>
+          <div className={styles.capabilityBlock}>
+            <div className={styles.capabilityBlockHeader}>
+              <div className={styles.capabilityTitleGroup}>
+                <span className={cls(styles.capabilityIcon, styles.skillIcon)}>
+                  <SafetyCertificateOutlined />
+                </span>
+                <div>
+                  <div className={styles.capabilityTitleRow}>
+                    <span className={styles.capabilityTitle}>
+                      AIGC 鉴伪工具
+                    </span>
+                    <span
+                      className={cls(
+                        styles.capabilityStatus,
+                        builtinTools.includes(AIGC_DETECT_TOOL_GROUP)
+                          ? styles.statusReady
+                          : styles.statusMuted
+                      )}
+                    >
+                      {builtinTools.includes(AIGC_DETECT_TOOL_GROUP)
+                        ? '已开启'
+                        : '未开启'}
+                    </span>
+                  </div>
+                  <div className={styles.capabilityDescription}>
+                    检测图片和视频是否为 AI 生成或换脸：读取 C2PA / 国标隐式标识
+                    /
+                    元数据，调用换脸甄别和全生成检测模型，给出可信、不可信、无法判定三档结论，并可生成
+                    PDF 检测报告。开启后对话框支持上传图片和视频。
+                  </div>
+                </div>
+              </div>
+              <Switch
+                checked={builtinTools.includes(AIGC_DETECT_TOOL_GROUP)}
+                onChange={checked =>
+                  setBuiltinTools(
+                    checked
+                      ? Array.from(
+                          new Set([...builtinTools, AIGC_DETECT_TOOL_GROUP])
+                        )
+                      : builtinTools.filter(g => g !== AIGC_DETECT_TOOL_GROUP)
+                  )
+                }
+              />
+            </div>
+          </div>
+          <div className={styles.capabilityBlock}>
+            <div className={styles.capabilityBlockHeader}>
+              <div className={styles.capabilityTitleGroup}>
+                <span className={cls(styles.capabilityIcon, styles.skillIcon)}>
+                  <RadarChartOutlined />
+                </span>
+                <div>
+                  <div className={styles.capabilityTitleRow}>
+                    <span className={styles.capabilityTitle}>AI 情报工具</span>
+                    <span
+                      className={cls(
+                        styles.capabilityStatus,
+                        builtinTools.includes(AI_RADAR_TOOL_GROUP)
+                          ? styles.statusReady
+                          : styles.statusMuted
+                      )}
+                    >
+                      {builtinTools.includes(AI_RADAR_TOOL_GROUP)
+                        ? '已开启'
+                        : '未开启'}
+                    </span>
+                  </div>
+                  <div className={styles.capabilityDescription}>
+                    每 2
+                    小时采集论文、开源、官方博客、Newsletter、中文媒体和上市公司披露，可读原文；附带选题库和一手素材本，每天
+                    07:30 自动生成 AI 前沿日报并通知。
+                  </div>
+                </div>
+              </div>
+              <Switch
+                checked={builtinTools.includes(AI_RADAR_TOOL_GROUP)}
+                onChange={checked =>
+                  setBuiltinTools(
+                    checked
+                      ? Array.from(
+                          new Set([...builtinTools, AI_RADAR_TOOL_GROUP])
+                        )
+                      : builtinTools.filter(g => g !== AI_RADAR_TOOL_GROUP)
                   )
                 }
               />

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.iflytek.astron.console.commons.constant.ResponseEnum;
 import com.iflytek.astron.console.commons.dto.bot.ChatBotReqDto;
 import com.iflytek.astron.console.commons.dto.bot.DebugChatBotReqDto;
+import com.iflytek.astron.console.commons.dto.chat.ChatFileReq;
 import com.iflytek.astron.console.commons.dto.chat.ChatListCreateResponse;
 import com.iflytek.astron.console.commons.dto.llm.SparkChatRequest;
 import com.iflytek.astron.console.commons.entity.bot.ChatBotBase;
@@ -58,6 +59,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -166,6 +168,9 @@ public class BotChatServiceImpl implements BotChatService {
                 List<SparkChatRequest.MessageDto> messages = buildMessageList(chatBotReqDto, botConfig.supportContext,
                         botConfig.supportDocument, withRouting(botConfig.prompt, subAgents), maxInputTokens,
                         chatReqRecords.getId(), historyRounds(subAgents));
+                List<String> builtinTools = builtinTools(chatBotReqDto.getBotId());
+                appendUploadedFiles(messages, builtinTools, chatBotReqDto.getUid(), chatBotReqDto.getChatId(),
+                        chatReqRecords.getId(), true);
                 AgentChatTask task = AgentChatTask.builder()
                         .llmInfoVo(modelConfig == null ? null : modelConfig.llmInfoVo())
                         .sparkModelName(modelConfig == null ? botConfig.model : null)
@@ -177,7 +182,7 @@ public class BotChatServiceImpl implements BotChatService {
                         .workflows(botConfig.workflows())
                         .subAgents(subAgents)
                         .deepThinking(botConfig.deepThinking())
-                        .builtinTools(builtinTools(chatBotReqDto.getBotId()))
+                        .builtinTools(builtinTools)
                         .userId(chatBotReqDto.getUid())
                         .chatId(chatBotReqDto.getChatId())
                         .botId(chatBotReqDto.getBotId())
@@ -228,6 +233,10 @@ public class BotChatServiceImpl implements BotChatService {
             List<SparkChatRequest.MessageDto> messages = buildMessageList(chatBotReqDto, botConfig.supportContext,
                     botConfig.supportDocument, withRouting(botConfig.prompt, subAgents), maxInputTokens,
                     chatReqRecords.getId(), historyRounds(subAgents));
+            List<String> builtinTools = builtinTools(botId);
+            // Re-answer: the files are already bound to the original request.
+            appendUploadedFiles(messages, builtinTools, chatBotReqDto.getUid(), chatBotReqDto.getChatId(),
+                    chatReqRecords.getId(), false);
             AgentChatTask task = AgentChatTask.builder()
                     .llmInfoVo(modelConfig == null ? null : modelConfig.llmInfoVo())
                     .sparkModelName(modelConfig == null ? botConfig.model : null)
@@ -239,7 +248,7 @@ public class BotChatServiceImpl implements BotChatService {
                     .workflows(botConfig.workflows())
                     .subAgents(subAgents)
                     .deepThinking(botConfig.deepThinking())
-                    .builtinTools(builtinTools(botId))
+                    .builtinTools(builtinTools)
                     .userId(chatBotReqDto.getUid())
                     .chatId(chatBotReqDto.getChatId())
                     .botId(botId)
@@ -544,6 +553,65 @@ public class BotChatServiceImpl implements BotChatService {
         return chatBotDataService.findById(botId)
                 .map(b -> AgentToolCallbackResolver.parseBuiltinTools(b.getBuiltinTools()))
                 .orElse(List.of());
+    }
+
+    /** Tool group whose agents receive the chat's uploaded images and videos. */
+    private static final String AIGC_DETECT_GROUP = "aigc_detect";
+    private static final int MAX_TURN_FILES = 8;
+
+    /**
+     * Instruction agents get only text, so files uploaded for this turn are listed (name and URL) at
+     * the end of the user message for the {@code aigc_detect} tools to pick up.
+     *
+     * @param bindUnbound {@code true}: take the chat's files not yet bound to a request and bind them
+     *        to {@code reqId}; {@code false} (re-answer): take the files already bound to {@code reqId}
+     */
+    private void appendUploadedFiles(List<SparkChatRequest.MessageDto> messages, List<String> builtinTools,
+            String uid, Long chatId, Long reqId, boolean bindUnbound) {
+        if (builtinTools == null || !builtinTools.contains(AIGC_DETECT_GROUP) || chatId == null || messages.isEmpty()) {
+            return;
+        }
+        try {
+            List<ChatFileReq> picked = chatDataService
+                    .getFileList(uid, chatId)
+                    .stream()
+                    .filter(f -> bindUnbound ? f.getReqId() == null : Objects.equals(f.getReqId(), reqId))
+                    .sorted(Comparator.comparing(ChatFileReq::getId))
+                    .limit(MAX_TURN_FILES)
+                    .toList();
+            if (picked.isEmpty()) {
+                return;
+            }
+            StringBuilder note = new StringBuilder("\n\n【用户本轮上传的文件】\n");
+            List<String> fileIds = new ArrayList<>();
+            int index = 0;
+            for (var fileReq : picked) {
+                var fileUser = chatDataService.getByFileId(fileReq.getFileId(), uid);
+                if (fileUser == null || StringUtils.isBlank(fileUser.getFileUrl())) {
+                    continue;
+                }
+                fileIds.add(fileReq.getFileId());
+                note.append(++index)
+                        .append(". ")
+                        .append(StringUtils.defaultString(fileUser.getFileName()))
+                        .append("：")
+                        .append(fileUser.getFileUrl())
+                        .append('\n');
+            }
+            if (index == 0) {
+                return;
+            }
+            SparkChatRequest.MessageDto query = messages.get(messages.size() - 1);
+            query.setContent(StringUtils.defaultString(query.getContent()) + note);
+            if (bindUnbound) {
+                chatDataService.updateFileReqId(chatId, uid, fileIds, reqId, false, null);
+            }
+            log.info("Uploaded files attached to agent turn, chatId={}, reqId={}, files={}, bound={}", chatId, reqId,
+                    index, bindUnbound);
+        } catch (Exception e) {
+            log.warn("Attaching uploaded files failed, chatId={}, reqId={}, errorType={}, msg={}", chatId, reqId,
+                    e.getClass().getSimpleName(), e.getMessage());
+        }
     }
 
     /** History rounds the agent sees: limited for team leads, unlimited (0) otherwise. */

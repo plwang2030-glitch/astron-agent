@@ -227,3 +227,52 @@ tenant:
   create-app: ${TENANT_CREATE_APP:http://localhost:5052/v2/app}
   get-app-detail: ${TENANT_GET_APP_DETAIL:http://localhost:5052/v2/app/details}
   verify-app-auth: ${TENANT_VERIFY_APP_AUTH:http://localhost:5052/v2/app/key/verify}
+# AIGC detection gateway (aigc_detect tool group, /aigc-detect console API, /open-api/aigc/v1 open API).
+# A detector without credentials / endpoint reports itself as "未接入" and the verdict accounts for it.
+astron:
+  aigc:
+    max-file-bytes: ${AIGC_MAX_FILE_BYTES:104857600}
+    free-daily-quota: ${AIGC_FREE_DAILY_QUOTA:5}
+    unlimited-uids: ${AIGC_UNLIMITED_UIDS:}
+    allow-private-urls: ${AIGC_ALLOW_PRIVATE_URLS:false}
+    worker-threads: ${AIGC_WORKER_THREADS:8}
+    max-batch-items: ${AIGC_MAX_BATCH_ITEMS:100}
+    c2patool-path: ${AIGC_C2PATOOL_PATH:c2patool}
+    ffmpeg-path: ${AIGC_FFMPEG_PATH:ffmpeg}
+    ffprobe-path: ${AIGC_FFPROBE_PATH:ffprobe}
+    aliyun:
+      access-key-id: ${AIGC_ALIYUN_ACCESS_KEY_ID:}
+      access-key-secret: ${AIGC_ALIYUN_ACCESS_KEY_SECRET:}
+      region: ${AIGC_ALIYUN_REGION:cn-shanghai}
+      video-wait-seconds: ${AIGC_ALIYUN_VIDEO_WAIT_SECONDS:90}
+    tencent:
+      secret-id: ${AIGC_TENCENT_SECRET_ID:}
+      secret-key: ${AIGC_TENCENT_SECRET_KEY:}
+      endpoint: ${AIGC_TENCENT_ENDPOINT:faceid.tencentcloudapi.com}
+    models:
+      - name: skyra
+        label: Skyra（视频伪迹推理 MLLM）
+        endpoint: ${AIGC_SKYRA_ENDPOINT:}
+        api-key: ${AIGC_SKYRA_API_KEY:}
+        media-types: VIDEO
+        timeout-seconds: ${AIGC_SKYRA_TIMEOUT_SECONDS:90}
+      - name: decof
+        label: DeCoF（帧一致性检测）
+        endpoint: ${AIGC_DECOF_ENDPOINT:}
+        api-key: ${AIGC_DECOF_API_KEY:}
+        media-types: VIDEO
+        timeout-seconds: ${AIGC_DECOF_TIMEOUT_SECONDS:60}
+    report:
+      font-path: ${AIGC_REPORT_FONT_PATH:}
+      issuer: ${AIGC_REPORT_ISSUER:AIGC 内容检测中心}
+    callback:
+      allow-private: ${AIGC_CALLBACK_ALLOW_PRIVATE:false}
+  # AI information radar (ai_radar tool group, /ai-radar console API). Sources are built in, see SourceCatalog.
+  airadar:
+    sec-user-agent: ${AIRADAR_SEC_USER_AGENT:AstronAgent AI-Radar admin@example.com}
+    allow-private-urls: ${AIRADAR_ALLOW_PRIVATE_URLS:false}
+    briefing-budget-minutes: ${AIRADAR_BRIEFING_BUDGET_MINUTES:20}
+    job:
+      enabled: ${AIRADAR_JOB_ENABLED:true}
+      daily-cron: ${AIRADAR_DAILY_CRON:0 30 7 * * *}
+      weekly-cron: ${AIRADAR_WEEKLY_CRON:0 0 20 * * SUN}

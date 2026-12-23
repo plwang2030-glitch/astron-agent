@@ -70,6 +70,14 @@
         <!-- 1.1.2 drops OpenAiChatOptions.extraBody (e.g. Ark thinking) whenever tools are attached;
              1.1.5+ keeps it in OpenAiChatModel#createRequest. -->
         <spring-ai.version>1.1.8</spring-ai.version>
+        <!-- AIGC detection: official cloud SDKs and the PDF report renderer -->
+        <tencentcloud-faceid.version>3.2.64</tencentcloud-faceid.version>
+        <aliyun-green.version>3.7.0</aliyun-green.version>
+        <aliyun-oss.version>3.18.5</aliyun-oss.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
+        <!-- AI radar: HTML article extraction and Markdown briefing pages -->
+        <jsoup.version>1.24.1</jsoup.version>
+        <commonmark.version>0.33.0</commonmark.version>
 
         <!-- JaCoCo test coverage -->
         <jacoco.version>0.8.12</jacoco.version>
@@ -282,6 +290,41 @@
                 <artifactId>openai-java</artifactId>
                 <version>${openai-java.version}</version>
                 <scope>compile</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.tencentcloudapi</groupId>
+                <artifactId>tencentcloud-sdk-java-faceid</artifactId>
+                <version>${tencentcloud-faceid.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aliyun</groupId>
+                <artifactId>green20220302</artifactId>
+                <version>${aliyun-green.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aliyun.oss</groupId>
+                <artifactId>aliyun-sdk-oss</artifactId>
+                <version>${aliyun-oss.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jsoup</groupId>
+                <artifactId>jsoup</artifactId>
+                <version>${jsoup.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark</artifactId>
+                <version>${commonmark.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark-ext-gfm-tables</artifactId>
+                <version>${commonmark.version}</version>
             </dependency>
             <!-- Spring AI BOM -->
             <dependency>

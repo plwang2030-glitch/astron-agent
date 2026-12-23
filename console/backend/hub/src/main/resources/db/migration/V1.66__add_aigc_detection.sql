@@ -1,0 +1,90 @@
+-- AIGC detection gateway: one record per checked file, one finding per detector run, batch tasks
+-- with callbacks for audit teams, and API keys for server-to-server access.
+CREATE TABLE IF NOT EXISTS `aigc_detection_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL COMMENT 'Owner: chatting user or API key owner',
+  `channel` varchar(16) NOT NULL COMMENT 'CHAT / CONSOLE / API / BATCH',
+  `api_key_id` bigint DEFAULT NULL,
+  `task_id` varchar(64) DEFAULT NULL COMMENT 'Batch task the record belongs to',
+  `data_id` varchar(128) DEFAULT NULL COMMENT 'Caller supplied id, returned in callbacks',
+  `bot_id` int DEFAULT NULL,
+  `source_url` varchar(2048) DEFAULT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `media_type` varchar(16) DEFAULT NULL COMMENT 'IMAGE / VIDEO',
+  `mime` varchar(64) DEFAULT NULL,
+  `file_size` bigint DEFAULT NULL,
+  `sha256` char(64) DEFAULT NULL,
+  `evidence_key` varchar(512) DEFAULT NULL COMMENT 'Object storage key of the preserved copy',
+  `media_info` text COMMENT 'JSON: width, height, duration, codec',
+  `status` varchar(16) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / RUNNING / DONE / FAILED',
+  `verdict` varchar(16) DEFAULT NULL COMMENT 'CREDIBLE / NOT_CREDIBLE / UNDETERMINED',
+  `confidence` varchar(8) DEFAULT NULL COMMENT 'HIGH / MEDIUM / LOW',
+  `verdict_detail` mediumtext COMMENT 'JSON: basis, conflicts, coverage, limitations',
+  `error` varchar(1000) DEFAULT NULL,
+  `report_key` varchar(512) DEFAULT NULL,
+  `report_url` varchar(1024) DEFAULT NULL,
+  `review_label` varchar(16) DEFAULT NULL COMMENT 'Human review: AI / REAL / UNSURE (sample library)',
+  `review_generator` varchar(64) DEFAULT NULL COMMENT 'Generator named by the reviewer, e.g. 可灵 / 即梦 / 海螺',
+  `review_note` varchar(1000) DEFAULT NULL,
+  `reviewer` varchar(128) DEFAULT NULL,
+  `review_time` datetime DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_aigc_record_uid_time` (`uid`,`create_time`),
+  KEY `idx_aigc_record_task` (`task_id`),
+  KEY `idx_aigc_record_sha256` (`sha256`),
+  KEY `idx_aigc_record_review` (`review_label`,`review_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AIGC detection records';
+
+CREATE TABLE IF NOT EXISTS `aigc_detection_finding` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `record_id` bigint NOT NULL,
+  `detector` varchar(32) NOT NULL COMMENT 'c2pa / metadata / synthid / aliyun_mark / aliyun_aigc / tencent_faceswap / model:<name>',
+  `dimension` varchar(16) NOT NULL COMMENT 'MARK / FACE_SWAP / GENERATION',
+  `status` varchar(16) NOT NULL COMMENT 'HIT / SUSPECT / CLEAR / NOT_APPLICABLE / UNAVAILABLE / ERROR',
+  `score` decimal(5,4) DEFAULT NULL COMMENT 'Probability of AI generation / manipulation, 0-1',
+  `summary` varchar(1000) DEFAULT NULL,
+  `evidence` mediumtext COMMENT 'JSON returned by the detector',
+  `detector_version` varchar(64) DEFAULT NULL,
+  `cost_ms` int DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_aigc_finding_record` (`record_id`,`detector`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AIGC detector findings';
+
+CREATE TABLE IF NOT EXISTS `aigc_detection_task` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `task_id` varchar(64) NOT NULL,
+  `uid` varchar(128) NOT NULL,
+  `api_key_id` bigint DEFAULT NULL,
+  `total` int NOT NULL DEFAULT 0,
+  `finished` int NOT NULL DEFAULT 0,
+  `status` varchar(16) NOT NULL DEFAULT 'RUNNING' COMMENT 'RUNNING / DONE',
+  `callback_url` varchar(1024) DEFAULT NULL,
+  `callback_status` varchar(16) DEFAULT NULL COMMENT 'PENDING / SENT / FAILED',
+  `callback_attempts` int NOT NULL DEFAULT 0,
+  `callback_error` varchar(500) DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_aigc_task_task_id` (`task_id`),
+  KEY `idx_aigc_task_uid` (`uid`,`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AIGC batch detection tasks';
+
+CREATE TABLE IF NOT EXISTS `aigc_api_key` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL COMMENT 'Owner',
+  `name` varchar(64) NOT NULL,
+  `key_prefix` varchar(16) NOT NULL COMMENT 'First characters, shown to identify the key',
+  `key_hash` char(64) NOT NULL COMMENT 'SHA-256 of the key; the key itself is shown once',
+  `callback_secret` varchar(64) NOT NULL COMMENT 'HMAC-SHA256 secret for signing callbacks',
+  `daily_quota` int NOT NULL DEFAULT 0 COMMENT '0 = unlimited',
+  `status` varchar(16) NOT NULL DEFAULT 'ACTIVE' COMMENT 'ACTIVE / REVOKED',
+  `last_used_time` datetime DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_aigc_api_key_hash` (`key_hash`),
+  KEY `idx_aigc_api_key_uid` (`uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API keys of the AIGC detection gateway';

@@ -9,7 +9,9 @@ import java.util.List;
 public enum ChatFileLimitEnum {
     AGENT(16, "Astron Application Platform", 100, 200, "upload_agent_count_", 104857600L, 1, null,
             Arrays.asList("pdf", "jpg", "jpeg", "png", "bmp", "webp", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "csv", "txt",
-                    "wav", "mp3", "flac", "m4a", "aac", "ogg", "wma", "midi"));
+                    "wav", "mp3", "flac", "m4a", "aac", "ogg", "wma", "midi",
+                    // Images and videos checked by agents with the aigc_detect tool group
+                    "gif", "heic", "tif", "tiff", "mp4", "mov", "m4v", "avi", "flv", "mkv", "webm"));
 
     private final Integer value;
 

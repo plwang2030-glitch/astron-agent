@@ -1,7 +1,9 @@
 package com.iflytek.astron.console.hub.config;
 
 import com.iflytek.astron.console.commons.config.JwtClaimsFilter;
+import com.iflytek.astron.console.hub.config.security.AigcApiKeyAuthenticationFilter;
 import com.iflytek.astron.console.hub.config.security.ArtifactUploadTokenAuthenticationFilter;
+import com.iflytek.astron.console.hub.service.aigc.AigcApiKeyService;
 import com.iflytek.astron.console.hub.config.security.RestfulAccessDeniedHandler;
 import com.iflytek.astron.console.hub.config.security.RestfulAuthenticationEntryPoint;
 import com.iflytek.astron.console.hub.config.security.SandboxRuntimeCredentialAuthenticationFilter;
@@ -17,6 +19,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -138,8 +141,31 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** AIGC detection open API for audit teams: API-key authentication, no user session. */
     @Bean
     @Order(5)
+    @ConditionalOnBean(AigcApiKeyService.class)
+    public SecurityFilterChain aigcOpenApiFilterChain(HttpSecurity http, AigcApiKeyService aigcApiKeyService)
+            throws Exception {
+        AigcApiKeyAuthenticationFilter keyFilter =
+                new AigcApiKeyAuthenticationFilter(aigcApiKeyService, restfulAuthenticationEntryPoint);
+        http
+                .securityMatcher("/open-api/aigc/**")
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().hasRole("AIGC_API"))
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(restfulAuthenticationEntryPoint)
+                        .accessDeniedHandler(restfulAccessDeniedHandler))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .addFilterBefore(keyFilter, AnonymousAuthenticationFilter.class);
+        return http.build();
+    }
+
+    @Bean
+    @Order(6)
     public SecurityFilterChain resourceServerFilterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
