@@ -15,6 +15,7 @@ import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentOutcome;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentPolicyVersion;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentProfile;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentWorkItem;
+import com.iflytek.astron.console.hub.event.PersonalAgentOutcomeRecordedEvent;
 import com.iflytek.astron.console.hub.mapper.personalagent.PersonalAgentDecisionMapper;
 import com.iflytek.astron.console.hub.mapper.personalagent.PersonalAgentEvolutionProposalMapper;
 import com.iflytek.astron.console.hub.mapper.personalagent.PersonalAgentOutcomeMapper;
@@ -23,12 +24,13 @@ import com.iflytek.astron.console.hub.mapper.personalagent.PersonalAgentProfileM
 import com.iflytek.astron.console.hub.mapper.personalagent.PersonalAgentWorkItemMapper;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Set;
 
 @Service
@@ -48,6 +50,12 @@ public class PersonalAgentService {
     private final PersonalAgentOutcomeMapper outcomeMapper;
     private final PersonalAgentPolicyVersionMapper policyMapper;
     private final PersonalAgentEvolutionProposalMapper proposalMapper;
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     public PersonalAgentOverviewDto overview(String uid, Integer botId) {
         authorizationService.requireEnabledBot(uid, botId);
@@ -216,6 +224,10 @@ public class PersonalAgentService {
         decision.setUpdateTime(LocalDateTime.now());
         decisionMapper.update(decision, scopeDecision(uid, request.getBotId())
                 .eq(PersonalAgentDecision::getId, decisionId));
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new PersonalAgentOutcomeRecordedEvent(
+                    uid, request.getBotId(), decisionId, outcome.getResult(), outcome.getRating()));
+        }
         return outcome;
     }
 

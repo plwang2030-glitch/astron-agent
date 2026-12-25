@@ -8,8 +8,7 @@ import com.iflytek.astron.console.commons.exception.BusinessException;
 import org.apache.commons.lang3.StringUtils;
 
 final class PersonalAgentJson {
-    private PersonalAgentJson() {
-    }
+    private PersonalAgentJson() {}
 
     static String optional(String value) {
         if (StringUtils.isBlank(value)) {

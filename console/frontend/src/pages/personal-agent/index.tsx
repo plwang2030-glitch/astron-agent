@@ -24,6 +24,7 @@ import ProfileSection from './sections/profile';
 import GoalsSection from './sections/goals';
 import DecisionsSection from './sections/decisions';
 import EvolutionSection from './sections/evolution';
+import CollaborationSection from './sections/collaboration';
 import styles from './index.module.scss';
 
 const sections = [
@@ -31,6 +32,7 @@ const sections = [
   'profile',
   'goals',
   'decisions',
+  'collaboration',
   'evolution',
 ] as const;
 type Section = (typeof sections)[number];
@@ -203,6 +205,8 @@ export default function PersonalAgentWorkspace() {
           onSaved={refresh}
         />
       );
+    if (validSection === 'collaboration')
+      content = <CollaborationSection botId={botId} />;
     if (validSection === 'evolution')
       content = (
         <EvolutionSection

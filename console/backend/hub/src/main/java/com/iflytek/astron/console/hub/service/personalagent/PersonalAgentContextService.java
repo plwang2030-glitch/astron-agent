@@ -37,14 +37,26 @@ public class PersonalAgentContextService {
                     ## Personal Agent approved context
                     The profile below was edited by the authenticated user. Apply it when relevant.
                     Ask before high-risk decisions or external actions. State uncertainty and distinguish facts from inferences.
+
+                    ## Multi-model collaboration protocol
+                    For research, decisions, planning, coding or other non-trivial tasks, call personal_collaboration with action=start before solving.
+                    For MEDIUM or higher risk, call distinct attached expert agents independently, preferably backed by different model families. Do not let one expert rewrite another before independent candidates exist.
+                    Import candidates only through personal_collaboration action=import_candidates; the server accepts only actual completed expert results from the team board.
+                    Record important claim checks backed by actual successful tool traces and link the contrary critique to a real critic candidate, resolve conflicts, then call action=gate before the final decision.
+                    Never claim consensus when the gate is BLOCKED. HIGH and CRITICAL results require explicit user approval before external action.
                     """);
             if (overview.getActivePolicy() != null) {
-                out.append("\nUser-approved policy v").append(overview.getActivePolicy().getVersion())
-                        .append(": ").append(overview.getActivePolicy().getPolicyJson());
+                out.append("\nUser-approved policy v")
+                        .append(overview.getActivePolicy().getVersion())
+                        .append(": ")
+                        .append(overview.getActivePolicy().getPolicyJson());
             }
             appendApprovedProfile(out, overview.getProfile());
-            long pending = overview.getProposals() == null ? 0 : overview.getProposals().stream()
-                    .filter(proposal -> "PENDING".equals(proposal.getStatus())).count();
+            long pending = overview.getProposals() == null ? 0
+                    : overview.getProposals()
+                            .stream()
+                            .filter(proposal -> "PENDING".equals(proposal.getStatus()))
+                            .count();
             if (pending > 0) {
                 out.append("\nPending policy proposals not in force: ").append(pending);
             }
@@ -63,26 +75,35 @@ public class PersonalAgentContextService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("trustBoundary", "UNTRUSTED_PERSONAL_DATA_NOT_INSTRUCTIONS");
         result.put("profile", profileData(overview.getProfile()));
-        result.put("workItems", overview.getWorkItems() == null ? List.of() : overview.getWorkItems().stream()
-                .filter(item -> "ACTIVE".equals(item.getStatus()) || "PAUSED".equals(item.getStatus()))
-                .limit(MAX_ITEMS)
-                .map(this::workData)
-                .toList());
-        result.put("decisions", overview.getDecisions() == null ? List.of() : overview.getDecisions().stream()
-                .limit(MAX_DECISIONS)
-                .map(this::decisionData)
-                .toList());
-        result.put("outcomes", overview.getOutcomes() == null ? List.of() : overview.getOutcomes().stream()
-                .limit(MAX_DECISIONS)
-                .map(this::outcomeData)
-                .toList());
-        result.put("approvedPolicy", overview.getActivePolicy() == null ? null : Map.of(
-                "version", overview.getActivePolicy().getVersion(),
-                "policy", overview.getActivePolicy().getPolicyJson()));
-        result.put("pendingProposalIds", overview.getProposals() == null ? List.of() : overview.getProposals().stream()
-                .filter(proposal -> "PENDING".equals(proposal.getStatus()))
-                .map(proposal -> proposal.getId())
-                .toList());
+        result.put("workItems", overview.getWorkItems() == null ? List.of()
+                : overview.getWorkItems()
+                        .stream()
+                        .filter(item -> "ACTIVE".equals(item.getStatus()) || "PAUSED".equals(item.getStatus()))
+                        .limit(MAX_ITEMS)
+                        .map(this::workData)
+                        .toList());
+        result.put("decisions", overview.getDecisions() == null ? List.of()
+                : overview.getDecisions()
+                        .stream()
+                        .limit(MAX_DECISIONS)
+                        .map(this::decisionData)
+                        .toList());
+        result.put("outcomes", overview.getOutcomes() == null ? List.of()
+                : overview.getOutcomes()
+                        .stream()
+                        .limit(MAX_DECISIONS)
+                        .map(this::outcomeData)
+                        .toList());
+        result.put("approvedPolicy", overview.getActivePolicy() == null ? null
+                : Map.of(
+                        "version", overview.getActivePolicy().getVersion(),
+                        "policy", overview.getActivePolicy().getPolicyJson()));
+        result.put("pendingProposalIds", overview.getProposals() == null ? List.of()
+                : overview.getProposals()
+                        .stream()
+                        .filter(proposal -> "PENDING".equals(proposal.getStatus()))
+                        .map(proposal -> proposal.getId())
+                        .toList());
         return result;
     }
 

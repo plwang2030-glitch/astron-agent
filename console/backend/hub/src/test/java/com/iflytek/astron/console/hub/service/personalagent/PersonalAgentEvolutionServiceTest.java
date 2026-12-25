@@ -21,9 +21,12 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PersonalAgentEvolutionServiceTest {
-    @Mock private PersonalAgentAuthorizationService authorization;
-    @Mock private PersonalAgentEvolutionProposalMapper proposalMapper;
-    @Mock private PersonalAgentPolicyVersionMapper policyMapper;
+    @Mock
+    private PersonalAgentAuthorizationService authorization;
+    @Mock
+    private PersonalAgentEvolutionProposalMapper proposalMapper;
+    @Mock
+    private PersonalAgentPolicyVersionMapper policyMapper;
 
     @Test
     void approvalCreatesNextImmutablePolicyVersion() {

@@ -98,6 +98,76 @@ export interface PersonalAgentOverview {
   proposals: PersonalAgentProposal[];
 }
 
+export interface PersonalAgentCollaborationRun {
+  id: number;
+  goal: string;
+  taskType: string;
+  domain: string;
+  riskLevel: string;
+  status: string;
+  requiredCandidates: number;
+  requiredVerifications: number;
+  candidateCount: number;
+  verifiedClaimCount: number;
+  conflictCount: number;
+  gateStatus: string;
+  gateReason?: string;
+  selectedCandidateId?: number;
+  decisionId?: number;
+  approvedByUid?: string;
+  approvalComment?: string;
+  approvedAt?: string;
+  createTime?: string;
+}
+
+export interface PersonalAgentCandidate {
+  id: number;
+  deliberationId: number;
+  sourceBotId?: number;
+  sourceName: string;
+  modelKey?: string;
+  sourceRole?: string;
+  sourceTask?: string;
+  content: string;
+  status: string;
+  latencyMs?: number;
+}
+
+export interface PersonalAgentVerification {
+  id: number;
+  deliberationId: number;
+  candidateId?: number;
+  targetCandidateId?: number;
+  claim: string;
+  checkType: string;
+  verdict: string;
+  evidence?: string;
+  source?: string;
+  evidenceTraceId?: string;
+  details?: string;
+}
+
+export interface PersonalAgentModelScore {
+  id: number;
+  sourceBotId?: number;
+  sourceName: string;
+  modelKey: string;
+  domain: string;
+  attempts: number;
+  successes: number;
+  failures: number;
+  averageScore: number;
+  calibratedScore?: number;
+  lastResult?: string;
+}
+
+export interface PersonalAgentCollaborationOverview {
+  deliberations: PersonalAgentCollaborationRun[];
+  candidates: PersonalAgentCandidate[];
+  verifications: PersonalAgentVerification[];
+  modelScores: PersonalAgentModelScore[];
+}
+
 export interface SaveWorkItemInput {
   botId: number;
   parentId?: number;
@@ -122,6 +192,22 @@ export const getPersonalAgentOverview = (
   botId: number
 ): Promise<PersonalAgentOverview> =>
   http.get('/personal-agent/overview', { params: { botId } });
+
+export const getPersonalAgentCollaborationOverview = (
+  botId: number
+): Promise<PersonalAgentCollaborationOverview> =>
+  http.get('/personal-agent/collaboration/overview', { params: { botId } });
+
+export const approvePersonalAgentCollaboration = (
+  botId: number,
+  deliberationId: number,
+  comment: string
+): Promise<PersonalAgentCollaborationRun> =>
+  http.post(
+    `/personal-agent/collaboration/${deliberationId}/approve`,
+    { comment },
+    { params: { botId } }
+  );
 
 export const savePersonalAgentProfile = (
   profile: Partial<PersonalAgentProfile> & { botId: number }

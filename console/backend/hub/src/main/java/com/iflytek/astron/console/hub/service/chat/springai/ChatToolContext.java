@@ -5,7 +5,12 @@ import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -17,6 +22,10 @@ public class ChatToolContext {
 
     private final String userId;
     private final List<JSONObject> traceEntries = new ArrayList<>();
+    private final Set<String> consumedEvidenceTraceIds = new HashSet<>();
+    private final Set<String> reservedEvidenceTraceIds = new HashSet<>();
+    private final Set<Long> independentDeliberationIds = new HashSet<>();
+    private final Set<Long> critiqueDeliberationIds = new HashSet<>();
     private volatile Consumer<JSONObject> progressListener;
     /** Epoch millis by which tool work (sub-agents) must finish; {@code Long.MAX_VALUE} = none. */
     private volatile long deadlineMillis = Long.MAX_VALUE;
@@ -29,8 +38,44 @@ public class ChatToolContext {
     private volatile boolean longRunning;
     private final List<BoardNote> board = new ArrayList<>();
 
-    /** A note on the team's shared board for this turn. */
-    public record BoardNote(String author, String text, boolean result) {}
+    /** A note on the team's shared board for this turn. Result notes carry verified runtime origin. */
+    public record BoardNote(
+            String author,
+            String text,
+            boolean result,
+            Integer botId,
+            String modelKey,
+            Long latencyMs,
+            Long deliberationId,
+            String sourceRole,
+            String sourceTask,
+            Long createdAtMillis) {
+        public BoardNote(String author, String text, boolean result) {
+            this(author, text, result, null, null, null, null, "GENERAL", null, System.currentTimeMillis());
+        }
+
+        public BoardNote(
+                String author, String text, boolean result, Integer botId, String modelKey, Long latencyMs) {
+            this(author, text, result, botId, modelKey, latencyMs, null, "SOLVER", null, System.currentTimeMillis());
+        }
+
+        public BoardNote(
+                String author,
+                String text,
+                boolean result,
+                Integer botId,
+                String modelKey,
+                Long latencyMs,
+                Long createdAtMillis) {
+            this(author, text, result, botId, modelKey, latencyMs, null, "SOLVER", null, createdAtMillis);
+        }
+    }
+
+    public record EvidenceTrace(
+            String traceId,
+            String toolName,
+            String input,
+            String output) {}
 
     /** Notes kept on the board; older ones are dropped. */
     private static final int MAX_BOARD_NOTES = 30;
@@ -111,12 +156,85 @@ public class ChatToolContext {
         this.longRunning = longRunning;
     }
 
+    public synchronized void beginIndependentCandidateCollection(Long deliberationId) {
+        if (deliberationId != null) {
+            independentDeliberationIds.add(deliberationId);
+            critiqueDeliberationIds.remove(deliberationId);
+        }
+    }
+
+    public synchronized void endIndependentCandidateCollection(Long deliberationId) {
+        if (deliberationId != null) {
+            independentDeliberationIds.remove(deliberationId);
+            critiqueDeliberationIds.add(deliberationId);
+        }
+    }
+
+    public synchronized void endCollaboration(Long deliberationId) {
+        independentDeliberationIds.remove(deliberationId);
+        critiqueDeliberationIds.remove(deliberationId);
+    }
+
+    public synchronized boolean isIndependentCandidateCollection() {
+        return !independentDeliberationIds.isEmpty();
+    }
+
+    public synchronized boolean isCritiquePhase() {
+        return independentDeliberationIds.isEmpty() && !critiqueDeliberationIds.isEmpty();
+    }
+
+    public synchronized boolean hasActiveCollaboration() {
+        return !independentDeliberationIds.isEmpty() || !critiqueDeliberationIds.isEmpty();
+    }
+
+    private synchronized Long activeDeliberationId() {
+        if (!independentDeliberationIds.isEmpty()) {
+            return independentDeliberationIds.iterator().next();
+        }
+        return critiqueDeliberationIds.isEmpty() ? null : critiqueDeliberationIds.iterator().next();
+    }
+
     /** Adds a note to the shared board; {@code result} marks an expert's final answer. */
     public synchronized void postNote(String author, String text, boolean result) {
-        if (text == null || text.isBlank()) {
+        postNote(new BoardNote(author, text, result));
+    }
+
+    public synchronized void postResultNote(
+            String author, String text, Integer botId, String modelKey, long latencyMs) {
+        postResultNote(author, text, botId, modelKey, latencyMs, null);
+    }
+
+    public synchronized void postResultNote(
+            String author, String text, Integer botId, String modelKey, long latencyMs, String assignedTask) {
+        String sourceRole = isIndependentCandidateCollection()
+                ? "SOLVER"
+                : (isCritiquePhase() && isCritiqueTask(assignedTask) ? "CRITIC" : "GENERAL");
+        postNote(new BoardNote(
+                author, text, true, botId, modelKey, latencyMs,
+                activeDeliberationId(), sourceRole, assignedTask, System.currentTimeMillis()));
+    }
+
+    private boolean isCritiqueTask(String task) {
+        if (task == null) {
+            return false;
+        }
+        String normalized = task.toLowerCase();
+        return normalized.contains("critique")
+                || normalized.contains("counterexample")
+                || normalized.contains("challenge")
+                || normalized.contains("risk")
+                || normalized.contains("批判")
+                || normalized.contains("反方")
+                || normalized.contains("反例")
+                || normalized.contains("审查")
+                || normalized.contains("风险");
+    }
+
+    private void postNote(BoardNote note) {
+        if (note.text() == null || note.text().isBlank()) {
             return;
         }
-        board.add(new BoardNote(author, text, result));
+        board.add(note);
         while (board.size() > MAX_BOARD_NOTES) {
             board.remove(0);
         }
@@ -153,8 +271,109 @@ public class ChatToolContext {
 
     public synchronized void addTrace(JSONObject entry) {
         if (entry != null) {
+            if (entry.getString("evidenceTraceId") == null) {
+                entry.put("evidenceTraceId", UUID.randomUUID().toString());
+            }
             traceEntries.add(entry);
         }
+    }
+
+    public synchronized List<JSONObject> traceEntries() {
+        return List.copyOf(traceEntries);
+    }
+
+    public synchronized List<Map<String, Object>> evidenceCatalog() {
+        return traceEntries.stream()
+                .filter(this::isEligibleEvidenceTrace)
+                .filter(entry -> !consumedEvidenceTraceIds.contains(entry.getString("evidenceTraceId")))
+                .filter(entry -> !reservedEvidenceTraceIds.contains(entry.getString("evidenceTraceId")))
+                .map(entry -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("traceId", entry.getString("evidenceTraceId"));
+                    item.put("toolName", entry.getString("toolName"));
+                    item.put("input", traceInput(entry));
+                    item.put("output", traceOutput(entry));
+                    return item;
+                })
+                .toList();
+    }
+
+    public synchronized EvidenceTrace findEvidenceTrace(String traceId, String toolName) {
+        if (traceId == null
+                || traceId.isBlank()
+                || consumedEvidenceTraceIds.contains(traceId)
+                || reservedEvidenceTraceIds.contains(traceId)) {
+            return null;
+        }
+        return locateEvidenceTrace(traceId, toolName);
+    }
+
+    public synchronized EvidenceTrace reserveEvidenceTrace(String traceId, String toolName) {
+        EvidenceTrace trace = findEvidenceTrace(traceId, toolName);
+        if (trace != null) {
+            reservedEvidenceTraceIds.add(traceId);
+        }
+        return trace;
+    }
+
+    public synchronized boolean commitEvidenceTrace(String traceId) {
+        if (traceId == null || !reservedEvidenceTraceIds.remove(traceId)) {
+            return false;
+        }
+        return consumedEvidenceTraceIds.add(traceId);
+    }
+
+    public synchronized void releaseEvidenceTrace(String traceId) {
+        if (traceId != null) {
+            reservedEvidenceTraceIds.remove(traceId);
+        }
+    }
+
+    public synchronized EvidenceTrace consumeEvidenceTrace(String traceId, String toolName) {
+        EvidenceTrace trace = reserveEvidenceTrace(traceId, toolName);
+        if (trace != null) {
+            commitEvidenceTrace(traceId);
+        }
+        return trace;
+    }
+
+    private EvidenceTrace locateEvidenceTrace(String traceId, String toolName) {
+        for (JSONObject entry : traceEntries) {
+            if (traceId.equals(entry.getString("evidenceTraceId"))
+                    && toolName != null
+                    && toolName.equals(entry.getString("toolName"))
+                    && isEligibleEvidenceTrace(entry)) {
+                return new EvidenceTrace(traceId, toolName, traceInput(entry), traceOutput(entry));
+            }
+        }
+        return null;
+    }
+
+    public synchronized boolean hasSuccessfulTrace(String toolName) {
+        return traceEntries.stream().anyMatch(entry -> toolName != null && toolName.equals(entry.getString("toolName")) && isSuccessfulTrace(entry));
+    }
+
+    private boolean isEligibleEvidenceTrace(JSONObject entry) {
+        String toolName = entry.getString("toolName");
+        return isSuccessfulTrace(entry)
+                && toolName != null
+                && !toolName.startsWith("personal_")
+                && !toolName.startsWith("call_agent_")
+                && !toolName.startsWith("team_board_");
+    }
+
+    private boolean isSuccessfulTrace(JSONObject entry) {
+        return Boolean.TRUE.equals(entry.getBoolean("success"));
+    }
+
+    private String traceInput(JSONObject entry) {
+        Object input = entry.containsKey("toolInput") ? entry.get("toolInput") : entry.get("arguments");
+        return input == null ? "" : String.valueOf(input);
+    }
+
+    private String traceOutput(JSONObject entry) {
+        Object output = entry.containsKey("toolOutput") ? entry.get("toolOutput") : entry.get("content");
+        return output == null ? "" : String.valueOf(output);
     }
 
     /** Returns the collected entries and clears the buffer so the loop can emit them per round. */

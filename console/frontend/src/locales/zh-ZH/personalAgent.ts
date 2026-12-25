@@ -16,6 +16,7 @@ export default {
     profile: '个人档案',
     goals: '目标与任务',
     decisions: '决策',
+    collaboration: '多模型协作',
     evolution: '进化',
   },
   actions: {
@@ -49,7 +50,7 @@ export default {
     reviewCadence: '复盘频率',
     eraseTitle: '个人数据清除',
     eraseDescription:
-      '永久删除此 Agent 的档案、目标、任务、决策、结果和全部进化历史。该操作不可恢复。',
+      '永久删除此 Agent 的档案、目标、任务、决策、结果、多模型协作记录、模型评分和全部进化历史。该操作不可恢复。',
     eraseConfirm: '确定永久删除全部 Personal Agent 数据吗？',
     eraseAction: '永久删除个人数据',
     erased: 'Personal Agent 数据已永久删除',
@@ -80,6 +81,35 @@ export default {
     result: '结果评价',
     actual: '实际结果',
     rating: '评分（1–5）',
+  },
+  collaboration: {
+    title: '多模型协作与质量门禁',
+    description:
+      '中高复杂度任务会先建立成功标准，再并行调用不同模型的专家，核验关键主张、执行反方审查并通过服务端质量门禁。高风险结论始终要求你确认。',
+    modelRanking: '按实际结果校准的模型评分',
+    expert: '专家',
+    model: '模型',
+    domain: '领域',
+    attempts: '已复盘次数',
+    score: '实际结果评分',
+    lastResult: '最近结果',
+    noScores: '完成协作决策并记录实际结果后，这里会形成模型领域评分。',
+    recentRuns: '最近协作记录',
+    noRuns:
+      '尚无多模型协作记录。请为 Personal Agent 配置两个或更多使用不同模型的子 Agent。',
+    requirement: '门禁进度：',
+    candidates: '候选',
+    verifications: '核验',
+    assignedTask: '实际委派任务',
+    humanApprovalRequired:
+      '质量门禁已通过，但这是高风险任务，必须由你明确批准后才能形成最终决策。',
+    approve: '审核并批准',
+    approvalTitle: '高风险协作结果审批',
+    approvalWarning:
+      '批准只表示允许 Personal Agent 形成建议，不会自动执行付款、发送、部署、删除等外部操作。',
+    approvalComment: '填写批准依据、适用边界和需要继续观察的风险',
+    approved: '高风险协作已批准',
+    approvedBy: '已由用户 {{uid}} 批准',
   },
   evolution: {
     guardTitle: '受控进化',

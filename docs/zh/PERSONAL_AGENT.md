@@ -51,12 +51,20 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 - 批准提案时校验其基础版本必须仍是当前版本，并在同一事务中退役旧版本、创建新版本和关闭提案。
 - 数据库唯一约束确保一个用户的一个 Bot 只有一个活动策略版本。
 - 审批页面展示候选策略、差异、证据、基础版本、来源和风险；批准或拒绝都必须填写审核意见。
-- 删除 Agent 会同步清除六张结构化 Personal Agent 表；用户也可以在个人档案页面主动永久清除这些数据。
+- 删除 Agent 会同步清除全部结构化 Personal Agent 表；用户也可以在个人档案页面主动永久清除这些数据。
 - 候选策略正文最多 3000 个字符。运行时先放入完整的已批准策略，再加入经过长度限制的个人档案字段；工具结果始终保持合法 JSON，不会从序列化文本中间截断。
 
 ## 数据表
 
-迁移文件：`console/backend/hub/src/main/resources/db/migration/V1.65.1__add_personal_agent.sql`
+迁移文件：
+
+- `console/backend/hub/src/main/resources/db/migration/V1.65.1__add_personal_agent.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.2__add_personal_agent_collaboration.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.3__add_personal_agent_deliberation_clock.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.4__harden_personal_agent_collaboration.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.5__add_personal_agent_candidate_role.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.6__bind_personal_agent_critiques.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.65.7__make_personal_agent_trace_global.sql`
 
 - `personal_agent_profile`
 - `personal_agent_work_item`
@@ -64,8 +72,14 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 - `personal_agent_outcome`
 - `personal_agent_policy_version`
 - `personal_agent_evolution_proposal`
+- `personal_agent_deliberation`
+- `personal_agent_candidate`
+- `personal_agent_verification`
+- `personal_agent_model_score`
 
-版本使用 `V1.65.1`，以便与另一个工作区中尚未提交的 `V1.66` 和 `V1.67` 迁移顺序兼容。
+多模型协作的详细风险门禁、候选防伪、核验和动态路由规则见 [PERSONAL_AGENT_COLLABORATION.md](./PERSONAL_AGENT_COLLABORATION.md)。
+
+版本使用 `V1.65.1` 至 `V1.65.7`，以便与 `V1.66`、`V1.67` 及后续迁移保持顺序兼容。
 
 ## API
 
@@ -73,6 +87,8 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 GET  /personal-agent/bots
 POST /personal-agent/bots/{botId}/activate
 GET  /personal-agent/overview?botId={botId}
+GET  /personal-agent/collaboration/overview?botId={botId}
+POST /personal-agent/collaboration/{id}/approve?botId={botId}
 PUT  /personal-agent/profile
 POST /personal-agent/work-items
 PUT  /personal-agent/work-items/{id}
@@ -119,11 +135,11 @@ npm run build
 测试还包括：
 
 - Profile revision 乐观锁和首次写入冲突。
-- 删除 Agent 事件与六表清除。
+- 删除 Agent 事件与全部 Personal Agent 数据清除。
 - 正式聊天上下文注入、重新生成写工具移除、工具组注册。
 - 审批并发失败分支和策略版本门禁。
 - Testcontainers MySQL 迁移测试；无 Docker 时自动跳过。
-- 本地 MySQL 8.4 已实际执行 `V1.65.1`，验证六张表、JSON 字段和单活动策略唯一约束。
+- 本地 MySQL 8.4 已实际执行两次 Personal Agent 迁移，验证全部表、JSON 字段、质量门禁数据和唯一约束。
 - 前端请求竞态、revision、审批证据和永久清除入口的契约测试。
 - Vitest + Testing Library 渲染审批页面，验证用户先查看 diff/evidence，再填写审核意见并批准。
 - GitHub Actions 的 `personal-agent-boundary` 必需任务会启动 MySQL 8.0，执行真实 Spring/MyBatis 并发与回滚测试，再运行前端渲染交互测试。

@@ -18,6 +18,7 @@ export default {
     profile: 'Profile',
     goals: 'Goals & tasks',
     decisions: 'Decisions',
+    collaboration: 'Model council',
     evolution: 'Evolution',
   },
   actions: {
@@ -51,7 +52,7 @@ export default {
     reviewCadence: 'Review cadence',
     eraseTitle: 'Erase personal data',
     eraseDescription:
-      'Permanently delete this agent’s profile, goals, tasks, decisions, outcomes, and full evolution history. This cannot be undone.',
+      'Permanently delete this agent’s profile, goals, tasks, decisions, outcomes, multi-model deliberations, model scores, and full evolution history. This cannot be undone.',
     eraseConfirm: 'Permanently delete all Personal Agent data?',
     eraseAction: 'Permanently erase personal data',
     erased: 'Personal Agent data permanently erased',
@@ -82,6 +83,37 @@ export default {
     result: 'Result',
     actual: 'Actual outcome',
     rating: 'Rating (1–5)',
+  },
+  collaboration: {
+    title: 'Multi-model collaboration and quality gate',
+    description:
+      'Non-trivial tasks define success criteria, call independent experts backed by different models, verify important claims, add a contrary critique, and pass a server-side quality gate. High-risk conclusions always require your approval.',
+    modelRanking: 'Model scores calibrated by observed outcomes',
+    expert: 'Expert',
+    model: 'Model',
+    domain: 'Domain',
+    attempts: 'Reviewed outcomes',
+    score: 'Observed score',
+    lastResult: 'Latest result',
+    noScores:
+      'Scores appear after a collaborative decision receives a user-recorded outcome.',
+    recentRuns: 'Recent deliberations',
+    noRuns:
+      'No deliberations yet. Attach at least two sub-agents backed by different model families.',
+    requirement: 'Gate progress:',
+    candidates: 'candidates',
+    verifications: 'verifications',
+    assignedTask: 'Assigned task',
+    humanApprovalRequired:
+      'The quality gate passed, but this is a high-risk task. You must explicitly approve it before a final decision can be recorded.',
+    approve: 'Review and approve',
+    approvalTitle: 'Approve high-risk collaboration',
+    approvalWarning:
+      'Approval permits the Personal Agent to record advice. It never executes payments, messages, deployments, deletions, or other external actions automatically.',
+    approvalComment:
+      'State the approval basis, applicable boundaries, and remaining risks',
+    approved: 'High-risk collaboration approved',
+    approvedBy: 'Approved by user {{uid}}',
   },
   evolution: {
     guardTitle: 'Controlled evolution',

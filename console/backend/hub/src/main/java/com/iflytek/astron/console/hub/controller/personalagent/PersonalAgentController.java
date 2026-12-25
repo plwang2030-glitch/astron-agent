@@ -2,8 +2,10 @@ package com.iflytek.astron.console.hub.controller.personalagent;
 
 import com.iflytek.astron.console.commons.response.ApiResult;
 import com.iflytek.astron.console.commons.util.RequestContextUtil;
+import com.iflytek.astron.console.hub.dto.personalagent.ApprovePersonalAgentDeliberationRequest;
 import com.iflytek.astron.console.hub.dto.personalagent.CreatePersonalAgentEvolutionProposalRequest;
 import com.iflytek.astron.console.hub.dto.personalagent.PersonalAgentBotDto;
+import com.iflytek.astron.console.hub.dto.personalagent.PersonalAgentCollaborationOverviewDto;
 import com.iflytek.astron.console.hub.dto.personalagent.PersonalAgentOverviewDto;
 import com.iflytek.astron.console.hub.dto.personalagent.RecordPersonalAgentDecisionRequest;
 import com.iflytek.astron.console.hub.dto.personalagent.RecordPersonalAgentOutcomeRequest;
@@ -11,12 +13,14 @@ import com.iflytek.astron.console.hub.dto.personalagent.ReviewPersonalAgentEvolu
 import com.iflytek.astron.console.hub.dto.personalagent.SavePersonalAgentProfileRequest;
 import com.iflytek.astron.console.hub.dto.personalagent.SavePersonalAgentWorkItemRequest;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentDecision;
+import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentDeliberation;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentEvolutionProposal;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentOutcome;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentPolicyVersion;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentProfile;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentWorkItem;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentCollaborationService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentDataLifecycleService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentEvolutionService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentService;
@@ -45,6 +49,7 @@ public class PersonalAgentController {
     private final PersonalAgentService personalAgentService;
     private final PersonalAgentEvolutionService evolutionService;
     private final PersonalAgentDataLifecycleService dataLifecycleService;
+    private final PersonalAgentCollaborationService collaborationService;
 
     @GetMapping("/bots")
     @Operation(summary = "List personal-space agents available for activation")
@@ -61,6 +66,23 @@ public class PersonalAgentController {
     @GetMapping("/overview")
     public ApiResult<PersonalAgentOverviewDto> overview(@RequestParam Integer botId) {
         return ApiResult.success(personalAgentService.overview(uid(), botId));
+    }
+
+    @GetMapping("/collaboration/overview")
+    @Operation(summary = "Get multi-model deliberations and outcome-calibrated model scores")
+    public ApiResult<PersonalAgentCollaborationOverviewDto> collaborationOverview(
+            @RequestParam Integer botId) {
+        return ApiResult.success(collaborationService.overview(uid(), botId));
+    }
+
+    @PostMapping("/collaboration/{deliberationId}/approve")
+    @Operation(summary = "Approve a quality-gated high-risk deliberation")
+    public ApiResult<PersonalAgentDeliberation> approveCollaboration(
+            @PathVariable Long deliberationId,
+            @RequestParam Integer botId,
+            @Valid @RequestBody ApprovePersonalAgentDeliberationRequest request) {
+        return ApiResult.success(collaborationService.approveHighRisk(
+                uid(), botId, deliberationId, request.getComment()));
     }
 
     @PutMapping("/profile")

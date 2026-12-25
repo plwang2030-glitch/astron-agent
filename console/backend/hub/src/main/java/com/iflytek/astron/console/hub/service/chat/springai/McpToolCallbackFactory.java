@@ -68,19 +68,23 @@ public class McpToolCallbackFactory {
                 args = new JSONObject();
             }
             String content;
+            boolean success = true;
             try {
                 content = mcpRuntimeToolService.callTool(tool, args);
             } catch (IOException e) {
+                success = false;
                 log.warn(
                         "MCP tool call failed, tool={}, errorType={}",
                         tool.toolName(),
                         e.getClass().getSimpleName());
                 content = "MCP tool call failed.";
             }
+            success = success && ToolResultStatus.isSuccessful(content);
             context.addTrace(new JSONObject()
                     .fluentPut("type", "mcp")
                     .fluentPut("deskToolName", "MCP: " + tool.toolName())
                     .fluentPut("toolName", tool.toolName())
+                    .fluentPut("success", success)
                     .fluentPut("arguments", args)
                     .fluentPut("content", StringUtils.abbreviate(content, 2000)));
             return content;

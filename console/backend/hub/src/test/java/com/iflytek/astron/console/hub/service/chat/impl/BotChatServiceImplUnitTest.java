@@ -260,7 +260,8 @@ class BotChatServiceImplUnitTest {
 
         AgentChatTask task = captureTask();
         assertTrue(task.getBuiltinTools().contains("personal_agent"));
-        assertTrue(task.getMessages().stream()
+        assertTrue(task.getMessages()
+                .stream()
                 .anyMatch(message -> message.getContent().contains("APPROVED PERSONAL CONTEXT")));
     }
 
@@ -280,7 +281,8 @@ class BotChatServiceImplUnitTest {
         AgentChatTask task = captureTask();
         assertFalse(task.getBuiltinTools().contains("personal_agent"));
         assertTrue(task.getBuiltinTools().contains("a_share"));
-        assertTrue(task.getMessages().stream()
+        assertTrue(task.getMessages()
+                .stream()
                 .anyMatch(message -> message.getContent().contains("APPROVED PERSONAL CONTEXT")));
     }
 

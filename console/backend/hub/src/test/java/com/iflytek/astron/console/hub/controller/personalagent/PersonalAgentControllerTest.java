@@ -4,6 +4,7 @@ import com.iflytek.astron.console.commons.util.RequestContextUtil;
 import com.iflytek.astron.console.hub.dto.personalagent.SavePersonalAgentProfileRequest;
 import com.iflytek.astron.console.hub.entity.personalagent.PersonalAgentProfile;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentCollaborationService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentDataLifecycleService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentEvolutionService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentService;
@@ -21,11 +22,18 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PersonalAgentControllerTest {
-    @Mock private PersonalAgentAuthorizationService authorizationService;
-    @Mock private PersonalAgentService personalAgentService;
-    @Mock private PersonalAgentEvolutionService evolutionService;
-    @Mock private PersonalAgentDataLifecycleService dataLifecycleService;
-    @InjectMocks private PersonalAgentController controller;
+    @Mock
+    private PersonalAgentAuthorizationService authorizationService;
+    @Mock
+    private PersonalAgentService personalAgentService;
+    @Mock
+    private PersonalAgentEvolutionService evolutionService;
+    @Mock
+    private PersonalAgentDataLifecycleService dataLifecycleService;
+    @Mock
+    private PersonalAgentCollaborationService collaborationService;
+    @InjectMocks
+    private PersonalAgentController controller;
 
     @Test
     void profileUsesAuthenticatedUidAndCarriesExpectedRevision() {

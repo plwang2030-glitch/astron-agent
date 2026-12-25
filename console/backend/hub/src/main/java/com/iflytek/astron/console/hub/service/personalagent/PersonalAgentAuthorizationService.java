@@ -118,7 +118,8 @@ public class PersonalAgentAuthorizationService {
             return List.of();
         }
         try {
-            return JSON.parseArray(json, String.class).stream()
+            return JSON.parseArray(json, String.class)
+                    .stream()
                     .filter(StringUtils::isNotBlank)
                     .map(String::trim)
                     .distinct()

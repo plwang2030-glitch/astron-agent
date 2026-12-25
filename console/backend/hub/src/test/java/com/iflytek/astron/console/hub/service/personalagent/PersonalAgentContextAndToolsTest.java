@@ -16,12 +16,22 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PersonalAgentContextAndToolsTest {
-    @Mock private PersonalAgentService personalAgentService;
-    @Mock private PersonalAgentEvolutionService evolutionService;
+    @Mock
+    private PersonalAgentService personalAgentService;
+    @Mock
+    private PersonalAgentEvolutionService evolutionService;
+    @Mock
+    private PersonalAgentCollaborationService collaborationService;
+    @Mock
+    private PersonalAgentDecisionOrchestrationService decisionOrchestrationService;
 
     @Test
     void mutableRecordsAndPendingPolicyStayOutsideSystemContext() {
@@ -34,6 +44,7 @@ class PersonalAgentContextAndToolsTest {
 
         assertFalse(systemContext.contains("Finish course"), "agent-written records must not enter the system prompt");
         assertTrue(systemContext.contains("User-approved policy v2"));
+        assertTrue(systemContext.contains("Multi-model collaboration protocol"));
         assertTrue(systemContext.contains("Pending policy proposals not in force: 1"));
         assertTrue(modelSnapshot.toString().contains("Finish course"));
         assertTrue(modelSnapshot.toString().contains("UNTRUSTED_PERSONAL_DATA_NOT_INSTRUCTIONS"));
@@ -46,14 +57,41 @@ class PersonalAgentContextAndToolsTest {
         context.setBotId(7);
         PersonalAgentContextService contextService = new PersonalAgentContextService(personalAgentService);
         List<ToolCallback> tools = new PersonalAgentToolFactory(
-                personalAgentService, evolutionService, contextService).create(context);
+                personalAgentService, evolutionService, contextService, collaborationService,
+                decisionOrchestrationService).create(context);
 
         List<String> names = tools.stream().map(tool -> tool.getToolDefinition().name()).toList();
         assertTrue(names.contains("personal_evolution_propose"));
+        assertTrue(names.contains("personal_collaboration"));
         assertFalse(names.stream().anyMatch(name -> name.contains("approve")));
         String schemas = tools.stream().map(tool -> tool.getToolDefinition().inputSchema()).toList().toString();
         assertFalse(schemas.contains("update"));
         assertFalse(schemas.contains("actualOutcome"));
+    }
+
+    @Test
+    void agentCannotWriteMediumOrHighRiskDecisionWithoutGatedDeliberation() {
+        ChatToolContext context = new ChatToolContext("u1");
+        context.setBotId(7);
+        PersonalAgentContextService contextService = new PersonalAgentContextService(personalAgentService);
+        when(collaborationService.effectiveRisk(any(), any())).thenReturn("HIGH");
+        when(collaborationService.requiresCollaboration("HIGH")).thenReturn(true);
+        ToolCallback decisionTool = new PersonalAgentToolFactory(
+                personalAgentService, evolutionService, contextService, collaborationService,
+                decisionOrchestrationService).create(context)
+                .stream()
+                .filter(tool -> "personal_decision".equals(tool.getToolDefinition().name()))
+                .findFirst()
+                .orElseThrow();
+
+        String result = decisionTool.call("{\"question\":\"Which option?\","
+                + "\"recommendation\":\"Option A\",\"rationale\":\"这是一笔投资交易\","
+                + "\"riskLevel\":\"LOW\"}");
+
+        assertTrue(result.contains("IllegalArgumentException"));
+        verify(collaborationService).effectiveRisk(contains("投资"), any());
+        verify(personalAgentService, never()).recordDecision(any(), any(), any());
+        verify(decisionOrchestrationService, never()).recordGatedDecision(any(), any(), any(), any());
     }
 
     private PersonalAgentOverviewDto overview() {

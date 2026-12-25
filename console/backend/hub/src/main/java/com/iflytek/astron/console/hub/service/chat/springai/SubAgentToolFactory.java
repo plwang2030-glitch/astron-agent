@@ -319,7 +319,13 @@ public class SubAgentToolFactory {
             }
             String text = answer.toString();
             if (StringUtils.isNotBlank(text)) {
-                context.postNote(agent.name(), StringUtils.abbreviate(text, BOARD_NOTE_MAX_CHARS), true);
+                context.postResultNote(
+                        agent.name(),
+                        StringUtils.abbreviate(text, BOARD_NOTE_MAX_CHARS),
+                        agent.botId(),
+                        model.modelId(),
+                        System.currentTimeMillis() - call.start,
+                        call.query);
             }
             return finish(call, StringUtils.isNotBlank(text) ? "ok" : "empty",
                     StringUtils.defaultIfBlank(text, "智能体「" + agent.name() + "」没有返回内容。"));
@@ -401,6 +407,9 @@ public class SubAgentToolFactory {
 
         /** Puts what other experts already concluded in this turn in front of the task. */
         private String withBoard(String input) {
+            if (context.isIndependentCandidateCollection()) {
+                return input;
+            }
             List<ChatToolContext.BoardNote> notes = context.boardNotes();
             if (notes.isEmpty()) {
                 return input;
@@ -489,6 +498,9 @@ public class SubAgentToolFactory {
 
         @Override
         public String call(String toolInput) {
+            if (context.isIndependentCandidateCollection()) {
+                return "独立候选收集阶段不可读取其他专家的共享区。";
+            }
             List<ChatToolContext.BoardNote> notes = context.boardNotes();
             if (notes.isEmpty()) {
                 return "共享区暂无内容。";
