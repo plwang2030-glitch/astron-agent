@@ -61,6 +61,10 @@ public class WebSearchToolCallback implements ToolCallback {
         if (StringUtils.isBlank(query)) {
             return "No query provided.";
         }
+        if (!context.claimCollaborationWebSearch()) {
+            return "The collaboration research budget is exhausted. Do not call web_search again; summarize the "
+                    + "evidence already collected and state the remaining uncertainty.";
+        }
         log.info(
                 "web_search tool invoked, userId={}, queryBytes={}",
                 context.getUserId(),

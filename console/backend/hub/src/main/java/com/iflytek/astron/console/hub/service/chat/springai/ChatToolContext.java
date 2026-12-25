@@ -28,6 +28,8 @@ public class ChatToolContext {
     private final Set<Long> critiqueDeliberationIds = new HashSet<>();
     /** Experts already attempted during an active quality-gated collaboration. */
     private final Set<Integer> collaborationExpertBotIds = new HashSet<>();
+    /** The whole deliberation shares a finite external-research budget. */
+    private int collaborationWebSearchCalls;
     private volatile Consumer<JSONObject> progressListener;
     /** Epoch millis by which tool work (sub-agents) must finish; {@code Long.MAX_VALUE} = none. */
     private volatile long deadlineMillis = Long.MAX_VALUE;
@@ -78,6 +80,9 @@ public class ChatToolContext {
             String toolName,
             String input,
             String output) {}
+
+    /** Maximum successful or attempted external searches for the whole quality-gated deliberation. */
+    private static final int MAX_COLLABORATION_WEB_SEARCHES = 10;
 
     /** Notes kept on the board; older ones are dropped. */
     private static final int MAX_BOARD_NOTES = 30;
@@ -162,6 +167,7 @@ public class ChatToolContext {
         if (deliberationId != null) {
             if (!hasActiveCollaboration()) {
                 collaborationExpertBotIds.clear();
+                collaborationWebSearchCalls = 0;
             }
             independentDeliberationIds.add(deliberationId);
             critiqueDeliberationIds.remove(deliberationId);
@@ -180,6 +186,7 @@ public class ChatToolContext {
         critiqueDeliberationIds.remove(deliberationId);
         if (!hasActiveCollaboration()) {
             collaborationExpertBotIds.clear();
+            collaborationWebSearchCalls = 0;
         }
     }
 
@@ -205,6 +212,18 @@ public class ChatToolContext {
             return true;
         }
         return collaborationExpertBotIds.add(expertBotId);
+    }
+
+    /** Reserves one bounded external-research operation for the active deliberation. */
+    public synchronized boolean claimCollaborationWebSearch() {
+        if (!hasActiveCollaboration()) {
+            return true;
+        }
+        if (collaborationWebSearchCalls >= MAX_COLLABORATION_WEB_SEARCHES) {
+            return false;
+        }
+        collaborationWebSearchCalls++;
+        return true;
     }
 
     private synchronized Long activeDeliberationId() {
