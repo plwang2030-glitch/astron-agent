@@ -86,6 +86,24 @@ class ChatToolContextTest {
     }
 
     @Test
+    void collaborationBoundsExternalResearchAndResetsForNextRun() {
+        ChatToolContext ctx = new ChatToolContext("u1");
+        for (int i = 0; i < 11; i++) {
+            assertTrue(ctx.claimCollaborationWebSearch(), "ordinary teams do not use the collaboration quota");
+        }
+
+        ctx.beginIndependentCandidateCollection(11L);
+        for (int i = 0; i < 10; i++) {
+            assertTrue(ctx.claimCollaborationWebSearch());
+        }
+        assertFalse(ctx.claimCollaborationWebSearch());
+        ctx.endCollaboration(11L);
+
+        ctx.beginIndependentCandidateCollection(12L);
+        assertTrue(ctx.claimCollaborationWebSearch());
+    }
+
+    @Test
     void nullEntryIgnored() {
         ChatToolContext ctx = new ChatToolContext("u");
         ctx.addTrace(null);
