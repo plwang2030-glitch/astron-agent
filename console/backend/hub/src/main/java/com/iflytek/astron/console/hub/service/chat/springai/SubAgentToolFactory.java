@@ -49,6 +49,9 @@ public class SubAgentToolFactory {
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(120);
     /** An expert that calls its own experts waits for them too. */
     private static final Duration ROUTING_CALL_TIMEOUT = Duration.ofSeconds(240);
+    /** Upper bound for one expert in a foreground quality-gated collaboration. */
+    private static final Duration COLLABORATION_CALL_TIMEOUT = Duration.ofSeconds(180);
+    private static final Duration COLLABORATION_ROUTING_CALL_TIMEOUT = Duration.ofSeconds(240);
     /** Background turns: experts may work much longer. */
     private static final Duration LONG_CALL_TIMEOUT = Duration.ofMinutes(10);
     private static final Duration LONG_ROUTING_CALL_TIMEOUT = Duration.ofMinutes(15);
@@ -223,11 +226,19 @@ public class SubAgentToolFactory {
                 log.info("Sub-agent not started: turn already ended, tool={}", agent.toolName());
                 return "对话已结束，未调用智能体「" + agent.name() + "」。";
             }
+            if (!context.claimCollaborationExpertCall(agent.botId())) {
+                log.info("Sub-agent retry skipped during collaboration, tool={}, botId={}",
+                        agent.toolName(), agent.botId());
+                return "智能体「" + agent.name()
+                        + "」已在本轮协作中被调用过。不得重复调用；请使用已有候选或继续下一位专家。";
+            }
             // Shares the turn's time budget with every other (nested) expert call.
             boolean routes = agent.subAgents() != null && !agent.subAgents().isEmpty();
             Duration cap = context.isLongRunning()
                     ? (routes ? LONG_ROUTING_CALL_TIMEOUT : LONG_CALL_TIMEOUT)
-                    : (routes ? ROUTING_CALL_TIMEOUT : CALL_TIMEOUT);
+                    : context.hasActiveCollaboration()
+                            ? (routes ? COLLABORATION_ROUTING_CALL_TIMEOUT : COLLABORATION_CALL_TIMEOUT)
+                            : (routes ? ROUTING_CALL_TIMEOUT : CALL_TIMEOUT);
             long timeoutMs = Math.min(cap.toMillis(), context.remainingMillis() - CALLER_RESERVE_MS);
             if (timeoutMs < MIN_CALL_MS) {
                 log.warn("Sub-agent not started: time budget used up, tool={}, remainingMs={}", agent.toolName(),

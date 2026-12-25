@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,6 +67,22 @@ class ChatToolContextTest {
         ctx.endCollaboration(11L);
         ctx.endCollaboration(12L);
         assertTrue(!ctx.isCritiquePhase());
+    }
+
+    @Test
+    void collaborationAllowsEachExpertOnlyOnceButResetsForNextRun() {
+        ChatToolContext ctx = new ChatToolContext("u1");
+        assertTrue(ctx.claimCollaborationExpertCall(34), "ordinary teams may retry an expert");
+        assertTrue(ctx.claimCollaborationExpertCall(34));
+
+        ctx.beginIndependentCandidateCollection(11L);
+        assertTrue(ctx.claimCollaborationExpertCall(34));
+        assertFalse(ctx.claimCollaborationExpertCall(34), "a solver retry would waste the collaboration budget");
+        assertTrue(ctx.claimCollaborationExpertCall(35));
+        ctx.endCollaboration(11L);
+
+        ctx.beginIndependentCandidateCollection(12L);
+        assertTrue(ctx.claimCollaborationExpertCall(34), "a later collaboration starts with a fresh set");
     }
 
     @Test
