@@ -26,6 +26,8 @@ public class ChatToolContext {
     private final Set<String> reservedEvidenceTraceIds = new HashSet<>();
     private final Set<Long> independentDeliberationIds = new HashSet<>();
     private final Set<Long> critiqueDeliberationIds = new HashSet<>();
+    /** Experts already attempted during an active quality-gated collaboration. */
+    private final Set<Integer> collaborationExpertBotIds = new HashSet<>();
     private volatile Consumer<JSONObject> progressListener;
     /** Epoch millis by which tool work (sub-agents) must finish; {@code Long.MAX_VALUE} = none. */
     private volatile long deadlineMillis = Long.MAX_VALUE;
@@ -158,6 +160,9 @@ public class ChatToolContext {
 
     public synchronized void beginIndependentCandidateCollection(Long deliberationId) {
         if (deliberationId != null) {
+            if (!hasActiveCollaboration()) {
+                collaborationExpertBotIds.clear();
+            }
             independentDeliberationIds.add(deliberationId);
             critiqueDeliberationIds.remove(deliberationId);
         }
@@ -173,6 +178,9 @@ public class ChatToolContext {
     public synchronized void endCollaboration(Long deliberationId) {
         independentDeliberationIds.remove(deliberationId);
         critiqueDeliberationIds.remove(deliberationId);
+        if (!hasActiveCollaboration()) {
+            collaborationExpertBotIds.clear();
+        }
     }
 
     public synchronized boolean isIndependentCandidateCollection() {
@@ -185,6 +193,18 @@ public class ChatToolContext {
 
     public synchronized boolean hasActiveCollaboration() {
         return !independentDeliberationIds.isEmpty() || !critiqueDeliberationIds.isEmpty();
+    }
+
+    /**
+     * Marks an expert as attempted in the active collaboration. The model may see a timeout and try the
+     * same expert again, but retries waste the finite turn budget and do not create an independent
+     * candidate. Outside a collaboration, normal expert teams retain their existing repeat behavior.
+     */
+    public synchronized boolean claimCollaborationExpertCall(Integer expertBotId) {
+        if (!hasActiveCollaboration() || expertBotId == null) {
+            return true;
+        }
+        return collaborationExpertBotIds.add(expertBotId);
     }
 
     private synchronized Long activeDeliberationId() {
