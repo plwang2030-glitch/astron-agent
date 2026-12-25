@@ -82,7 +82,11 @@ public class WebSearchToolCallback implements ToolCallback {
         }
         if (toolCalls != null) {
             for (int i = 0; i < toolCalls.size(); i++) {
-                context.addTrace(toolCalls.getJSONObject(i));
+                JSONObject trace = toolCalls.getJSONObject(i);
+                if (trace != null) {
+                    trace.put("success", true);
+                    context.addTrace(trace);
+                }
             }
         }
         return StringUtils.defaultIfBlank(result.summary(), "No results.");

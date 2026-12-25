@@ -77,6 +77,7 @@ public class WorkflowToolCallbackFactory {
                     .fluentPut("deskToolName", "Workflow: " + StringUtils.defaultIfBlank(definition.getName(),
                             definition.getFunctionName()))
                     .fluentPut("toolName", definition.getFunctionName())
+                    .fluentPut("success", ToolResultStatus.isSuccessful(content))
                     .fluentPut("flowId", definition.getFlowId())
                     .fluentPut("arguments", args)
                     .fluentPut("content", StringUtils.abbreviate(content, 2000)));

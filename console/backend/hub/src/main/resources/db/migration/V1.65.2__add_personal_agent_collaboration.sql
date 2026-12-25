@@ -1,0 +1,82 @@
+CREATE TABLE IF NOT EXISTS `personal_agent_deliberation` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `goal` varchar(2000) NOT NULL,
+  `task_type` varchar(32) NOT NULL,
+  `domain` varchar(64) NOT NULL DEFAULT 'GENERAL',
+  `risk_level` varchar(16) NOT NULL,
+  `constraints_json` json DEFAULT NULL,
+  `success_criteria_json` json DEFAULT NULL,
+  `status` varchar(24) NOT NULL DEFAULT 'OPEN',
+  `required_candidates` int NOT NULL DEFAULT 1,
+  `required_verifications` int NOT NULL DEFAULT 0,
+  `candidate_count` int NOT NULL DEFAULT 0,
+  `verified_claim_count` int NOT NULL DEFAULT 0,
+  `conflict_count` int NOT NULL DEFAULT 0,
+  `gate_status` varchar(24) NOT NULL DEFAULT 'PENDING',
+  `gate_reason` varchar(2000) DEFAULT NULL,
+  `selected_candidate_id` bigint DEFAULT NULL,
+  `decision_id` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_personal_deliberation_scope` (`uid`, `bot_id`, `create_time`),
+  KEY `idx_personal_deliberation_decision` (`uid`, `bot_id`, `decision_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Personal Agent multi-model deliberation run';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_candidate` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `deliberation_id` bigint NOT NULL,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `source_bot_id` int DEFAULT NULL,
+  `source_name` varchar(255) NOT NULL,
+  `model_key` varchar(255) DEFAULT NULL,
+  `content` text NOT NULL,
+  `confidence` decimal(5,4) DEFAULT NULL,
+  `candidate_hash` varchar(64) NOT NULL,
+  `status` varchar(24) NOT NULL DEFAULT 'IMPORTED',
+  `latency_ms` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_candidate_source` (`deliberation_id`, `candidate_hash`),
+  KEY `idx_personal_candidate_scope` (`uid`, `bot_id`, `deliberation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Actual independent model candidate imported from team results';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_verification` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `deliberation_id` bigint NOT NULL,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `candidate_id` bigint DEFAULT NULL,
+  `claim` varchar(2000) NOT NULL,
+  `check_type` varchar(24) NOT NULL,
+  `verdict` varchar(24) NOT NULL,
+  `evidence` text DEFAULT NULL,
+  `source` varchar(1000) DEFAULT NULL,
+  `details` text DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_personal_verification_run` (`uid`, `bot_id`, `deliberation_id`, `verdict`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Claim-level evidence, executable checks and critiques';
+
+CREATE TABLE IF NOT EXISTS `personal_agent_model_score` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `uid` varchar(128) NOT NULL,
+  `bot_id` int NOT NULL,
+  `source_bot_id` int DEFAULT NULL,
+  `source_name` varchar(255) NOT NULL,
+  `model_key` varchar(255) NOT NULL DEFAULT '',
+  `domain` varchar(64) NOT NULL,
+  `attempts` int NOT NULL DEFAULT 0,
+  `successes` int NOT NULL DEFAULT 0,
+  `failures` int NOT NULL DEFAULT 0,
+  `cumulative_score` decimal(12,4) NOT NULL DEFAULT 0.0000,
+  `average_score` decimal(6,4) NOT NULL DEFAULT 0.0000,
+  `last_result` varchar(24) DEFAULT NULL,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_personal_model_domain` (`uid`, `bot_id`, `source_name`, `model_key`, `domain`),
+  KEY `idx_personal_model_ranking` (`uid`, `bot_id`, `domain`, `average_score`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Outcome-calibrated Personal Agent model reliability';

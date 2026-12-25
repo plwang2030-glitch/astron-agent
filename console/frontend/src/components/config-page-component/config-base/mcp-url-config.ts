@@ -207,11 +207,14 @@ export const A_SHARE_TOOL_GROUP = 'a_share';
 export const AIGC_DETECT_TOOL_GROUP = 'aigc_detect';
 /** 可选的内置工具组：AI 情报（信源采集、原文阅读、上市公司披露、选题库、每日简报） */
 export const AI_RADAR_TOOL_GROUP = 'ai_radar';
+/** Personal Agent 由个人工作台启用，普通配置保存时必须保留。 */
+export const PERSONAL_AGENT_TOOL_GROUP = 'personal_agent';
 
 const BUILTIN_TOOL_GROUPS = new Set<string>([
   A_SHARE_TOOL_GROUP,
   AIGC_DETECT_TOOL_GROUP,
   AI_RADAR_TOOL_GROUP,
+  PERSONAL_AGENT_TOOL_GROUP,
 ]);
 
 export const normalizeBuiltinTools = (value?: unknown): string[] => {

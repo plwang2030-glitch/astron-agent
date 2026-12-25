@@ -16,6 +16,7 @@ import com.iflytek.astron.console.commons.dto.bot.BotDetail;
 import com.iflytek.astron.console.commons.dto.bot.BotInfoDto;
 import com.iflytek.astron.console.commons.entity.bot.*;
 import com.iflytek.astron.console.commons.entity.user.UserInfo;
+import com.iflytek.astron.console.commons.event.BotDeletedEvent;
 import com.iflytek.astron.console.commons.enums.ShelfStatusEnum;
 import com.iflytek.astron.console.commons.enums.bot.BotTypeEnum;
 import com.iflytek.astron.console.commons.enums.bot.BotVersionEnum;
@@ -41,6 +42,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -108,6 +110,8 @@ public class BotServiceImpl implements BotService {
 
     @Autowired
     private WorkflowVersionLookupService workflowVersionLookupService;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Value("${bot.default.avatar}")
     private String DEFAULT_AVATAR;
@@ -298,7 +302,7 @@ public class BotServiceImpl implements BotService {
     private <T> T executeWithLock(String lockKey, java.util.function.Supplier<T> operation) {
         RLock lock = redissonClient.getLock(lockKey);
         try {
-            boolean acquired = lock.tryLock(5, 10, TimeUnit.SECONDS);
+            boolean acquired = lock.tryLock(5, TimeUnit.SECONDS);
             if (!acquired) {
                 throw new IllegalStateException("Distributed lock acquisition timeout, please try again later");
             }
@@ -499,8 +503,10 @@ public class BotServiceImpl implements BotService {
     /** Opt-in tool group for AIGC detection; agents with it accept image / video uploads in chat. */
     static final String AIGC_DETECT_GROUP = "aigc_detect";
 
-    /** Known opt-in built-in tool groups; others are dropped. */
-    private static final Set<String> BUILTIN_TOOL_GROUPS = Set.of("a_share", AIGC_DETECT_GROUP, "ai_radar");
+    /** Known opt-in built-in tool groups; Personal Agent is server-owned after activation. */
+    private static final String PERSONAL_AGENT_TOOL_GROUP = "personal_agent";
+    private static final Set<String> BUILTIN_TOOL_GROUPS =
+            Set.of("a_share", AIGC_DETECT_GROUP, "ai_radar", PERSONAL_AGENT_TOOL_GROUP);
 
     /** {@code null} (form did not send it) keeps the saved value; an empty list clears it. */
     private String serializeBuiltinTools(List<String> groups) {
@@ -513,6 +519,34 @@ public class BotServiceImpl implements BotService {
                 .filter(BUILTIN_TOOL_GROUPS::contains)
                 .distinct()
                 .toList());
+    }
+
+    /**
+     * A stale configuration form must not remove a Personal Agent activation. This method runs while
+     * updateBotBasicInfo holds the same per-user lock used by the activation endpoint.
+     */
+    private String serializeBuiltinToolsForUpdate(Integer botId, List<String> submittedGroups) {
+        if (submittedGroups == null) {
+            return null;
+        }
+        Set<String> merged = submittedGroups.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(BUILTIN_TOOL_GROUPS::contains)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        chatBotDataService.findById(botId)
+                .map(ChatBotBase::getBuiltinTools)
+                .filter(StringUtils::isNotBlank)
+                .ifPresent(saved -> {
+                    try {
+                        if (JSON.parseArray(saved, String.class).contains(PERSONAL_AGENT_TOOL_GROUP)) {
+                            merged.add(PERSONAL_AGENT_TOOL_GROUP);
+                        }
+                    } catch (RuntimeException e) {
+                        log.warn("Invalid saved builtin_tools while updating botId={}", botId);
+                    }
+                });
+        return JSON.toJSONString(merged);
     }
 
     private String serializeAgents(List<BotCreateForm.BotAgent> agents) {
@@ -659,7 +693,7 @@ public class BotServiceImpl implements BotService {
                 .agents(serializeAgents(bot.getAgents()))
                 .autoTeam(normalizeFlag(bot.getAutoTeam(), null))
                 .deepThinking(normalizeFlag(bot.getDeepThinking(), null))
-                .builtinTools(serializeBuiltinTools(bot.getBuiltinTools()))
+                .builtinTools(serializeBuiltinToolsForUpdate(bot.getBotId(), bot.getBuiltinTools()))
                 .clientType(bot.getClientType())
                 .botNameEn(bot.getBotNameEn())
                 .botDescEn(bot.getBotDescEn())
@@ -941,11 +975,17 @@ public class BotServiceImpl implements BotService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteBot(Integer botId) {
         String uid = RequestContextUtil.getUID();
-        chatBotDataService.deleteBot(botId, uid);
+        boolean deleted = chatBotDataService.deleteBot(botId, uid);
+        if (!deleted) {
+            return false;
+        }
         // Update status of datasets associated with assistant
         botDatasetService.deleteByBotId(botId);
+        // Synchronous listeners join this transaction so private extension data is erased atomically.
+        eventPublisher.publishEvent(new BotDeletedEvent(this, uid, botId));
         return true;
     }
 

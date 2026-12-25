@@ -35,6 +35,26 @@ class McpToolCallbackFactoryTest {
     }
 
     @Test
+    void structuredMcpErrorNeverBecomesEvidence() throws Exception {
+        McpRuntimeToolService svc = mock(McpRuntimeToolService.class);
+        McpRuntimeTool tool = new McpRuntimeTool(
+                "mcp_weather", "s1", "http://srv", "weather", "desc",
+                new JSONObject().fluentPut("type", "object"));
+        when(svc.listTools(List.of("http://srv"))).thenReturn(List.of(tool));
+        when(svc.callTool(eq(tool), any())).thenReturn(
+                "{\"error\":\"MCP_PROTOCOL_ERROR\",\"message\":\"provider failed\"}");
+        ChatToolContext context = new ChatToolContext("u1");
+        ToolCallback callback = new McpToolCallbackFactory(svc)
+                .build(List.of("http://srv"), context)
+                .getFirst();
+
+        callback.call("{}");
+
+        assertTrue(context.evidenceCatalog().isEmpty());
+        assertEquals(false, context.traceEntries().getFirst().getBoolean("success"));
+    }
+
+    @Test
     void emptyUrlsYieldNoCallbacks() throws Exception {
         McpRuntimeToolService svc = mock(McpRuntimeToolService.class);
         when(svc.listTools(List.of())).thenReturn(List.of());

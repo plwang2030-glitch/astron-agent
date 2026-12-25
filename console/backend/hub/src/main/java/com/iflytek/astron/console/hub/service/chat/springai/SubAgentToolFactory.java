@@ -3,6 +3,7 @@ package com.iflytek.astron.console.hub.service.chat.springai;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.iflytek.astron.console.hub.service.chat.springai.ChatModelFactory.AgentModel;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
 import com.iflytek.astron.console.toolkit.service.repo.RepoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -106,7 +107,7 @@ public class SubAgentToolFactory {
                 try {
                     List<ToolCallback> resolved = toolCallbackResolver.resolve(agent.openedTool(),
                             agent.mcpServerUrls(), agent.skills(), agent.tools(), agent.workflows(), context, true,
-                            agent.builtinTools());
+                            PersonalAgentAuthorizationService.withoutPersonalAgent(agent.builtinTools()));
                     if (resolved != null) {
                         subTools.addAll(resolved);
                     }
@@ -318,7 +319,13 @@ public class SubAgentToolFactory {
             }
             String text = answer.toString();
             if (StringUtils.isNotBlank(text)) {
-                context.postNote(agent.name(), StringUtils.abbreviate(text, BOARD_NOTE_MAX_CHARS), true);
+                context.postResultNote(
+                        agent.name(),
+                        StringUtils.abbreviate(text, BOARD_NOTE_MAX_CHARS),
+                        agent.botId(),
+                        model.modelId(),
+                        System.currentTimeMillis() - call.start,
+                        call.query);
             }
             return finish(call, StringUtils.isNotBlank(text) ? "ok" : "empty",
                     StringUtils.defaultIfBlank(text, "智能体「" + agent.name() + "」没有返回内容。"));
@@ -400,6 +407,9 @@ public class SubAgentToolFactory {
 
         /** Puts what other experts already concluded in this turn in front of the task. */
         private String withBoard(String input) {
+            if (context.isIndependentCandidateCollection()) {
+                return input;
+            }
             List<ChatToolContext.BoardNote> notes = context.boardNotes();
             if (notes.isEmpty()) {
                 return input;
@@ -488,6 +498,9 @@ public class SubAgentToolFactory {
 
         @Override
         public String call(String toolInput) {
+            if (context.isIndependentCandidateCollection()) {
+                return "独立候选收集阶段不可读取其他专家的共享区。";
+            }
             List<ChatToolContext.BoardNote> notes = context.boardNotes();
             if (notes.isEmpty()) {
                 return "共享区暂无内容。";

@@ -535,6 +535,7 @@ public class AShareToolFactory {
                     .fluentPut("type", "link")
                     .fluentPut("deskToolName", label + "：" + action)
                     .fluentPut("toolName", name)
+                    .fluentPut("success", ok)
                     .fluentPut("arguments", args)
                     .fluentPut("content", StringUtils.abbreviate(result, 2000)));
             return result;

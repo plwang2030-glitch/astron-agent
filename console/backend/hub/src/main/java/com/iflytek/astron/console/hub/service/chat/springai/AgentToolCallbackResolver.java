@@ -7,6 +7,7 @@ import com.iflytek.astron.console.hub.service.ManagedWebSearchService;
 import com.iflytek.astron.console.hub.service.aigc.AigcToolFactory;
 import com.iflytek.astron.console.hub.service.airadar.RadarToolFactory;
 import com.iflytek.astron.console.hub.service.ashare.AShareToolFactory;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentToolFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -37,12 +38,14 @@ public class AgentToolCallbackResolver {
     private final SkillToolCallbackFactory skillToolCallbackFactory;
     private final LinkToolCallbackFactory linkToolCallbackFactory;
     private final WorkflowToolCallbackFactory workflowToolCallbackFactory;
-    /** Optional so that tests can build the resolver without the A-share services. */
+    /** Optional so that tests can build the resolver without the built-in domain services. */
     private AShareToolFactory aShareToolFactory;
     /** Optional for the same reason: AIGC detection (aigc_detect group). */
     private AigcToolFactory aigcToolFactory;
     /** Optional for the same reason: AI information radar (ai_radar group). */
     private RadarToolFactory radarToolFactory;
+    /** Optional so Personal Agent tests can construct this resolver without persistence services. */
+    private PersonalAgentToolFactory personalAgentToolFactory;
 
     @Autowired(required = false)
     public void setAShareToolFactory(AShareToolFactory aShareToolFactory) {
@@ -57,6 +60,11 @@ public class AgentToolCallbackResolver {
     @Autowired(required = false)
     public void setRadarToolFactory(RadarToolFactory radarToolFactory) {
         this.radarToolFactory = radarToolFactory;
+    }
+
+    @Autowired(required = false)
+    public void setPersonalAgentToolFactory(PersonalAgentToolFactory personalAgentToolFactory) {
+        this.personalAgentToolFactory = personalAgentToolFactory;
     }
 
     /**
@@ -97,6 +105,9 @@ public class AgentToolCallbackResolver {
         }
         if (hasRadar(builtinTools)) {
             callbacks.addAll(radarToolFactory.create(context));
+        }
+        if (hasPersonalAgent(builtinTools)) {
+            callbacks.addAll(personalAgentToolFactory.create(context));
         }
         if (includeBuiltins) {
             callbacks.add(new WebSearchToolCallback(managedWebSearchService, context));
@@ -147,6 +158,12 @@ public class AgentToolCallbackResolver {
 
     private boolean hasRadar(List<String> builtinTools) {
         return radarToolFactory != null && builtinTools != null && builtinTools.contains(RadarToolFactory.GROUP);
+    }
+
+    private boolean hasPersonalAgent(List<String> builtinTools) {
+        return personalAgentToolFactory != null
+                && builtinTools != null
+                && builtinTools.contains(PersonalAgentToolFactory.GROUP);
     }
 
     /** Parses the saved {@code builtin_tools} JSON array; tolerant of malformed input. */

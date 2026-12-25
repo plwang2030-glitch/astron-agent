@@ -143,6 +143,7 @@ public class ExportFileToolFactory {
                         .fluentPut("type", "file")
                         .fluentPut("deskToolName", "生成文件：" + fileName)
                         .fluentPut("toolName", TOOL_NAME)
+                        .fluentPut("success", true)
                         .fluentPut("fileName", fileName)
                         .fluentPut("format", format)
                         .fluentPut("size", bytes.length)

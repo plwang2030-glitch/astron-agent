@@ -2,6 +2,7 @@ package com.iflytek.astron.console.hub.service.chat.springai;
 
 import com.iflytek.astron.console.hub.service.ManagedWebSearchService;
 import com.iflytek.astron.console.hub.service.McpRuntimeToolService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentToolFactory;
 import com.iflytek.astron.console.toolkit.entity.tool.AgentToolDefinition;
 import com.iflytek.astron.console.toolkit.entity.workflow.AgentWorkflowDefinition;
 import com.iflytek.astron.console.toolkit.service.tool.AgentToolRuntimeService;
@@ -53,6 +54,22 @@ class AgentToolCallbackResolverTest {
         List<String> names = tools.stream().map(t -> t.getToolDefinition().name()).toList();
         assertTrue(names.contains("web_search"));
         assertTrue(names.contains("current_time"));
+    }
+
+    @Test
+    void personalAgentGroupRegistersOnlyItsScopedFactoryTools() throws Exception {
+        McpRuntimeToolService mcp = mock(McpRuntimeToolService.class);
+        when(mcp.listTools(any())).thenReturn(List.of());
+        AgentToolCallbackResolver resolver = newResolver(mcp);
+        PersonalAgentToolFactory personal = mock(PersonalAgentToolFactory.class);
+        ChatToolContext context = new ChatToolContext("u1");
+        context.setBotId(7);
+        when(personal.create(context)).thenReturn(List.of());
+        resolver.setPersonalAgentToolFactory(personal);
+
+        resolver.resolve(null, null, null, null, null, context, true, List.of("personal_agent"));
+
+        verify(personal).create(context);
     }
 
     @Test
