@@ -26,6 +26,7 @@ import com.iflytek.astron.console.hub.service.chat.ChatListService;
 import com.iflytek.astron.console.hub.service.chat.springai.AgentChatTask;
 import com.iflytek.astron.console.hub.service.chat.springai.SpringAiAgentChatService;
 import com.iflytek.astron.console.hub.service.knowledge.KnowledgeService;
+import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentAuthorizationService;
 import com.iflytek.astron.console.hub.service.personalagent.PersonalAgentContextService;
 import com.iflytek.astron.console.toolkit.entity.vo.CategoryTreeVO;
 import com.iflytek.astron.console.toolkit.entity.vo.LLMInfoVo;
@@ -90,6 +91,8 @@ class BotChatServiceImplUnitTest {
     private AgentMemoryRuntimeService agentMemoryRuntimeService;
     @Mock
     private PersonalAgentContextService personalAgentContextService;
+    @Mock
+    private PersonalAgentAuthorizationService personalAgentAuthorizationService;
 
     @InjectMocks
     private BotChatServiceImpl botChatService;
@@ -249,20 +252,26 @@ class BotChatServiceImplUnitTest {
         ChatBotReqDto request = createChatBotReqDto();
         ChatBotBase bot = createChatBotBase();
         bot.setBuiltinTools("[\"personal_agent\"]");
+        bot.setModelId(1L);
         when(chatBotDataService.findMarketBotByBotId(1)).thenReturn(null);
         when(chatBotDataService.findById(1)).thenReturn(Optional.of(bot));
         when(chatDataService.createRequest(any())).thenReturn(createChatReqRecords());
         when(chatHistoryService.getSystemBotHistory(anyString(), anyLong(), anyBoolean()))
                 .thenReturn(historyMessages());
+        when(modelService.getRuntimeModelDetail(eq(1L), eq("test-uid"), isNull()))
+                .thenReturn(createLLMInfoVo());
         when(personalAgentContextService.contextPrompt("test-uid", 1)).thenReturn("\nAPPROVED PERSONAL CONTEXT");
 
         botChatService.chatMessageBot(request, new SseEmitter(), "sse", null, null);
 
         AgentChatTask task = captureTask();
+        assertNull(task.getSpaceId());
         assertTrue(task.getBuiltinTools().contains("personal_agent"));
         assertTrue(task.getMessages()
                 .stream()
                 .anyMatch(message -> message.getContent().contains("APPROVED PERSONAL CONTEXT")));
+        verify(personalAgentAuthorizationService).requireEnabledBot("test-uid", 1);
+        verify(modelService).getRuntimeModelDetail(1L, "test-uid", null);
     }
 
     @Test
