@@ -58,13 +58,13 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 
 迁移文件：
 
-- `console/backend/hub/src/main/resources/db/migration/V1.65.1__add_personal_agent.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.2__add_personal_agent_collaboration.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.3__add_personal_agent_deliberation_clock.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.4__harden_personal_agent_collaboration.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.5__add_personal_agent_candidate_role.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.6__bind_personal_agent_critiques.sql`
-- `console/backend/hub/src/main/resources/db/migration/V1.65.7__make_personal_agent_trace_global.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.1__add_personal_agent.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.2__add_personal_agent_collaboration.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.3__add_personal_agent_deliberation_clock.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.4__harden_personal_agent_collaboration.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.5__add_personal_agent_candidate_role.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.6__bind_personal_agent_critiques.sql`
+- `console/backend/hub/src/main/resources/db/migration/V1.68.7__make_personal_agent_trace_global.sql`
 
 - `personal_agent_profile`
 - `personal_agent_work_item`
@@ -79,7 +79,7 @@ Personal Agent 目前只支持用户本人拥有、位于个人空间、类型�
 
 多模型协作的详细风险门禁、候选防伪、核验和动态路由规则见 [PERSONAL_AGENT_COLLABORATION.md](./PERSONAL_AGENT_COLLABORATION.md)。
 
-版本使用 `V1.65.1` 至 `V1.65.7`，以便与 `V1.66`、`V1.67` 及后续迁移保持顺序兼容。
+版本使用 `V1.68.1` 至 `V1.68.7`，以便与 `V1.66`、`V1.67` 及后续迁移保持顺序兼容。
 
 ## API
 

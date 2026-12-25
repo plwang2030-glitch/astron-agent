@@ -98,12 +98,12 @@ calibratedScore = (累计实际得分 + 2.0) / (复盘次数 + 4)
 
 迁移：
 
-- `V1.65.2__add_personal_agent_collaboration.sql`
-- `V1.65.3__add_personal_agent_deliberation_clock.sql`（使用服务端 epoch 时间绑定本次请求结果，避免时区和数据库时间精度影响）
-- `V1.65.4__harden_personal_agent_collaboration.sql`（一次性证据 trace 唯一约束和高风险用户审批记录）
-- `V1.65.5__add_personal_agent_candidate_role.sql`（由运行时分配 SOLVER/CRITIC 阶段角色）
-- `V1.65.6__bind_personal_agent_critiques.sql`（保存实际批判任务并绑定被挑战的 SOLVER 候选）
-- `V1.65.7__make_personal_agent_trace_global.sql`（全局唯一 trace 约束，阻止跨协作任务复用证据）
+- `V1.68.2__add_personal_agent_collaboration.sql`
+- `V1.68.3__add_personal_agent_deliberation_clock.sql`（使用服务端 epoch 时间绑定本次请求结果，避免时区和数据库时间精度影响）
+- `V1.68.4__harden_personal_agent_collaboration.sql`（一次性证据 trace 唯一约束和高风险用户审批记录）
+- `V1.68.5__add_personal_agent_candidate_role.sql`（由运行时分配 SOLVER/CRITIC 阶段角色）
+- `V1.68.6__bind_personal_agent_critiques.sql`（保存实际批判任务并绑定被挑战的 SOLVER 候选）
+- `V1.68.7__make_personal_agent_trace_global.sql`（全局唯一 trace 约束，阻止跨协作任务复用证据）
 
 - `personal_agent_deliberation`
 - `personal_agent_candidate`

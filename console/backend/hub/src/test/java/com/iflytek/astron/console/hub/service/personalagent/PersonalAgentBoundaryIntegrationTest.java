@@ -125,40 +125,40 @@ class PersonalAgentBoundaryIntegrationTest {
     @BeforeAll
     static void migrate() throws Exception {
         URI migration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.1__add_personal_agent.sql")
+                .getResource("db/migration/V1.68.1__add_personal_agent.sql")
                 .toURI();
         Path directory = Files.createTempDirectory("personal-agent-migration-");
-        Files.copy(Path.of(migration), directory.resolve("V1.65.1__add_personal_agent.sql"));
+        Files.copy(Path.of(migration), directory.resolve("V1.68.1__add_personal_agent.sql"));
         URI collaborationMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.2__add_personal_agent_collaboration.sql")
+                .getResource("db/migration/V1.68.2__add_personal_agent_collaboration.sql")
                 .toURI();
         Files.copy(Path.of(collaborationMigration),
-                directory.resolve("V1.65.2__add_personal_agent_collaboration.sql"));
+                directory.resolve("V1.68.2__add_personal_agent_collaboration.sql"));
         URI clockMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.3__add_personal_agent_deliberation_clock.sql")
+                .getResource("db/migration/V1.68.3__add_personal_agent_deliberation_clock.sql")
                 .toURI();
         Files.copy(Path.of(clockMigration),
-                directory.resolve("V1.65.3__add_personal_agent_deliberation_clock.sql"));
+                directory.resolve("V1.68.3__add_personal_agent_deliberation_clock.sql"));
         URI hardeningMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.4__harden_personal_agent_collaboration.sql")
+                .getResource("db/migration/V1.68.4__harden_personal_agent_collaboration.sql")
                 .toURI();
         Files.copy(Path.of(hardeningMigration),
-                directory.resolve("V1.65.4__harden_personal_agent_collaboration.sql"));
+                directory.resolve("V1.68.4__harden_personal_agent_collaboration.sql"));
         URI roleMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.5__add_personal_agent_candidate_role.sql")
+                .getResource("db/migration/V1.68.5__add_personal_agent_candidate_role.sql")
                 .toURI();
         Files.copy(Path.of(roleMigration),
-                directory.resolve("V1.65.5__add_personal_agent_candidate_role.sql"));
+                directory.resolve("V1.68.5__add_personal_agent_candidate_role.sql"));
         URI critiqueMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.6__bind_personal_agent_critiques.sql")
+                .getResource("db/migration/V1.68.6__bind_personal_agent_critiques.sql")
                 .toURI();
         Files.copy(Path.of(critiqueMigration),
-                directory.resolve("V1.65.6__bind_personal_agent_critiques.sql"));
+                directory.resolve("V1.68.6__bind_personal_agent_critiques.sql"));
         URI traceMigration = PersonalAgentBoundaryIntegrationTest.class.getClassLoader()
-                .getResource("db/migration/V1.65.7__make_personal_agent_trace_global.sql")
+                .getResource("db/migration/V1.68.7__make_personal_agent_trace_global.sql")
                 .toURI();
         Files.copy(Path.of(traceMigration),
-                directory.resolve("V1.65.7__make_personal_agent_trace_global.sql"));
+                directory.resolve("V1.68.7__make_personal_agent_trace_global.sql"));
         Flyway.configure()
                 .dataSource(jdbcUrl(), username(), password())
                 .locations("filesystem:" + directory.toAbsolutePath())
